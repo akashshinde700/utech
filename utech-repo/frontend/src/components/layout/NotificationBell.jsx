@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Bell, Check, ArrowRight } from 'lucide-react';
+import { Bell, Check, ArrowRight, MonitorCheck, MonitorOff } from 'lucide-react';
 import api from '../../lib/api';
 import { datetime } from '../../lib/format';
 import useClickOutside from '../../lib/useClickOutside';
 import EmptyState from '../ui/EmptyState';
+import { getNotificationsPreference, notificationsSupported, notifyDesktop, requestNotificationsPermission, setNotificationsPreference } from '../../lib/desktopNotifications';
 
 // notification.refType → detail route (refId appended when present). Anything
 // unmapped falls back to a sensible section page via typePrefix below.
@@ -66,12 +67,42 @@ export default function NotificationBell() {
   const [count, setCount] = useState(0);
   const boxRef = useRef(null);
   const navigate = useNavigate();
+  const [desktopOptIn, setDesktopOptIn] = useState(getNotificationsPreference);
+  const [permission, setPermission] = useState(() => (notificationsSupported() ? Notification.permission : 'unsupported'));
+  const countRef = useRef(0);
 
   async function loadCount() {
     try {
       const r = await api.get('/notifications/unread-count');
-      setCount(r.data.count);
+      const next = r.data.count;
+      const previous = countRef.current;
+      countRef.current = next;
+      setCount(next);
+      // The bell is the durable record. A native notification is only an
+      // extra cue for an opted-in desktop user when a NEW unread arrives.
+      if (next > previous && desktopOptIn && permission === 'granted') {
+        api.get('/notifications?limit=1')
+          .then((res) => {
+            const newest = Array.isArray(res.data) ? res.data[0] : null;
+            if (newest && !newest.isRead) notifyDesktop(newest.title || 'U-Tech ERP', newest.body || '', `utech-${newest.id}`);
+          })
+          .catch(() => {});
+      }
     } catch {}
+  }
+
+  async function toggleDesktopNotifications() {
+    if (desktopOptIn) {
+      setNotificationsPreference(false);
+      setDesktopOptIn(false);
+      return;
+    }
+    const result = await requestNotificationsPermission();
+    setPermission(result);
+    if (result === 'granted') {
+      setNotificationsPreference(true);
+      setDesktopOptIn(true);
+    }
   }
 
   async function loadList() {
@@ -85,7 +116,8 @@ export default function NotificationBell() {
     loadCount();
     const t = setInterval(loadCount, 30000);
     return () => clearInterval(t);
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [desktopOptIn, permission]);
 
   // outside click + Escape both dismiss the popover (shared hook)
   useClickOutside(boxRef, () => setOpen(false), { active: open });
@@ -100,6 +132,7 @@ export default function NotificationBell() {
     try {
       await api.post('/notifications/read-all');
       setItems((prev) => prev.map((n) => ({ ...n, isRead: true })));
+      countRef.current = 0;
       setCount(0);
     } catch {}
   }
@@ -140,6 +173,18 @@ export default function NotificationBell() {
               </button>
             )}
           </div>
+          {notificationsSupported() && (
+            <button
+              type="button"
+              onClick={toggleDesktopNotifications}
+              aria-pressed={desktopOptIn}
+              className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs text-slate-600 rounded-lg hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/40"
+              title={permission === 'denied' ? 'Browser notifications are blocked for this site' : undefined}
+            >
+              {desktopOptIn ? <MonitorCheck className="h-4 w-4 text-brand-600" /> : <MonitorOff className="h-4 w-4" />}
+              {desktopOptIn ? 'Desktop alerts on' : permission === 'denied' ? 'Desktop alerts blocked by browser' : 'Turn on desktop alerts'}
+            </button>
+          )}
           <div className="max-h-96 overflow-y-auto">
             {items.length === 0 ? (
               <EmptyState

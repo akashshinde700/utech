@@ -123,3 +123,115 @@ the worker could see them, so they are cached only on the next load it serves.
 Still not done here: a real Android/iOS device — installing to the home
 screen, the update toast on a genuine deploy, and touch behaviour on physical
 hardware. Emulated viewports are not the same as a phone.
+
+---
+
+# Unified desktop / mobile / tablet PWA pass — 2026-11-26
+
+One React codebase, one manifest, one service worker. There are no separate
+device apps and no device-specific build targets. The shell reacts to the
+space the **content** has, not to a device catalogue.
+
+## Content-driven tiers
+
+The single source of truth is `frontend/src/lib/breakpoints.js`; Tailwind
+imports it (`screens: TAILWIND_SCREENS`) and the E2E suite asserts each tier.
+Default `sm/md/lg/xl/2xl` numbers are unchanged, so existing utilities keep
+their meaning.
+
+| Tier | Content width | What the app does |
+|---|---|---|
+| Small mobile | 320–359px | Base styles: single column, record cards, wrapping filters, 44px touch targets. 320px is still supported. |
+| Standard mobile | 360–639px (`sm` at 640) | Same shell, roomier padding; drawer navigation; `inputmode`-appropriate forms. |
+| Large mobile | 640–767px (`md` at 768) | Wider two-up form rows where they fit; cards still replace wide tables below 640px. |
+| Tablet portrait | 768–1023px | Drawer navigation, 3-up KPI grid, side-by-side cards where content allows; `lg` has not started. |
+| Tablet landscape | 1024–1179px (`lg`/`laptop`) | Sidebar becomes a persistent column; real tables; 2-column dashboard charts. |
+| Laptop | 1180–1279px | Same two-column workspace, slightly denser charts, icon-rail sidebar available. |
+| Desktop | 1280–1535px (`xl`–`2xl`) | Full navigation, 3-up charts, searchable quick actions, mouse/keyboard first. |
+| Large desktop | 1536px+ (`wide` from 1800) | Dashboard fills the viewport instead of stopping at the 1600px comfort cap; forms stay capped so they remain readable. |
+
+Rotation between portrait and landscape is just a media-query change; no
+reload, no remount of the app shell, and no device detection.
+
+## What was added in this pass
+
+| Area | Change |
+|---|---|
+| Manifest | `display_override` (`window-controls-overlay`, then `standalone`), `launch_handler: auto`, `lang`/`dir`, and three deep-link shortcuts (New Invoice, Jobcards, Stock). Icons/theme/scope unchanged. |
+| Desktop navigation | `?` now opens a **real** discoverable shortcuts dialog instead of reopening quick search; `Ctrl/⌘⇧K` and `/` still open quick navigation. Esc closes both. |
+| Notifications | Opt-in toggle in the notification bell uses the browser Notification API only after explicit consent; the bell remains the durable record, native alerts are extra cues for newly arrived unread records. Preference is persisted and can be turned off. |
+| Safe areas | Main content respects `env(safe-area-inset-left/right)` in landscape as well as top/bottom; modals and the shortcut dialog use safe-area bottom padding. |
+| Full-width dashboard | The content wrapper drops its cap only at the 1800px `wide` tier; forms and tables stay readable. |
+| Tests | `tests/unit/pwa-platforms.test.js`, `tests/components/shortcutsDialog.test.jsx` and `e2e/desktop-tablet-pwa.spec.js` cover the eight tiers, resize, deep-link refresh, manifest shortcuts/icons and keyboard discovery. |
+
+## Install and launch by platform (user-facing workflow)
+
+| Platform | Install | Standalone behaviour | Notes |
+|---|---|---|---|
+| Windows 10/11 — Chrome/Edge | Address-bar install icon or ⋮ → *Install app*; manifest shortcuts appear on the OS taskbar/Start when the browser supports them. | Separate window with no omnibox. `window-controls-overlay` is requested where supported; otherwise standard `standalone`. | Shortcuts open `/invoices/new`, `/jobcards`, `/stock` with the app's normal auth flow. |
+| macOS — Chrome/Edge | Address-bar install icon or ⋮ → *Install app*; app appears in Applications. | Standalone window; dock icon uses the declared PNG icons. | macOS Safari does **not** support PWA installation; use Safari as a normal browser or install via Chrome/Edge. |
+| Linux — Chromium/Chrome/Edge | Install icon where the browser and desktop environment expose it. | Standalone window when the browser supports it. | Support varies by distribution, browser build and window manager; there is no Linux-specific code path in the app. |
+| Android — Chrome | Banner via `beforeinstallprompt` (app's install button in the top bar) or browser menu → *Install app*. | Launches from home screen in standalone mode, `orientation: any`. | Use Recent Apps to switch away; uploads use the native file picker. |
+| iOS/iPadOS — Safari | Share → *Add to Home Screen*. The install button is hidden because iOS does not fire `beforeinstallprompt`. | Launches from the home screen in standalone mode via `apple-mobile-web-app-capable`. | All iOS browsers use WebKit; Chrome/Firefox on iOS cannot install as their own engines. Safe areas and 44px targets apply. |
+| Tablets (iPadOS / Android) | Same as their phone counterpart; the layout follows available width, not a "tablet" user-agent. | Portrait uses drawer, landscape uses persistent sidebar at ≥1024px. | Split View narrows the viewport; the app adapts to the smaller content width without reload. |
+
+## Honest platform limitations
+
+* **Install UX is browser-controlled.** The app can only show its install
+  button when Chromium fires `beforeinstallprompt`; it cannot force an
+  install prompt or place an icon on the home screen. iOS requires the manual
+  Share flow.
+* **Desktop notifications** require a secure origin, browser support, granted
+  permission, and the in-app opt-in. They are foreground polling cues only —
+  there is no push server and no background delivery. When the tab is closed,
+  nothing is pushed; reopen the bell for the full list.
+* **Window controls overlay** is a Chromium desktop feature; macOS, iOS,
+  Firefox and Safari ignore it and get normal standalone chrome. Multi-window
+  behaviour is decided by the browser (`launch_handler: auto`); the app does
+  not spawn or synchronise custom windows. Each window authenticates and
+  fetches its own data — there is no local cross-window transaction queue.
+* **iOS Safari** does not expose `beforeinstallprompt`, badge APIs, or the
+  same file-system access as desktop Chromium. Notifications on iOS are only
+  available for home-screen PWAs on versions that support them, after
+  permission. Downloads open according to iOS's own handling of blobs.
+* **Offline** is a shell/offline-login fallback from the second visit, not an
+  offline database. `/api/` and `/uploads/` are network-only; no stock or
+  billing mutation is queued or replayed. Uploads and downloads need a live
+  connection and remain subject to browser/permission policies.
+* **Updates** wait for the user's confirmation via the "New version" toast
+  (`SKIP_WAITING` + `controllerchange`). A redeploy does not silently reload a
+  half-filled form. Rollback is a redeploy of the previous `dist`.
+* **Third-party iOS browsers** are WebKit under the hood; they do not offer a
+  different install or notification mechanism.
+* **No device detection or separate builds.** If a browser lacks a PWA
+  feature, the app degrades to a normal responsive website rather than
+  breaking.
+
+## Verification performed in this pass
+
+| Check | Result |
+|---|---|
+| `npm run lint`, `npm test`, `npm run build` (frontend) | PASS — 29 files, 246 tests; build succeeded |
+| `npm run test:e2e` (Chromium demo stack) | PASS — 61 passed, 2 intentionally skipped (`PWA production`, guide screenshot) |
+| `E2E_PWA=1` offline PWA spec against a real production preview | PASS — shell + hashed assets cached, `/api/` never cached, offline login form renders |
+| Real Windows Chrome/Edge, macOS Chrome/Edge, Android Chrome, iOS Safari and physical tablet installs | **NOT verified in this sandbox** — those OS/browser/device combinations are not available here. See manual checklist below. |
+
+## Manual release checklist on real hardware
+
+For each supported platform in the table above:
+
+1. Install from the documented gesture; launch from the home screen /
+   Applications / Start menu and confirm there is no browser address bar.
+2. Check the icon on the home screen/dock/taskbar and that deep-link
+   shortcuts land on the right route (login first when signed out).
+3. Rotate a tablet portrait ↔ landscape; open a drawer/nav item, a form, a
+   wide table and a modal; verify no horizontal scrolling and 44px+ touch
+   targets.
+4. Verify a file upload (PDF/image) and a report download (XLSX/JSON) with a
+   live connection on each platform.
+5. Trigger a redeploy and accept the "New version" toast; confirm the shell
+   updates without losing an in-progress form.
+6. On desktop, grant notification permission from the bell and confirm a new
+   unread raises a native alert; revoke it and confirm alerts stop.
+7. Refresh a deep link (`/invoices`, `/jobcards/1`) in standalone mode and
+   confirm the route/auth flow is intact.

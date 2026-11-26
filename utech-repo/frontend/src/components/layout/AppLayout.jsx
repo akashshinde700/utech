@@ -7,6 +7,7 @@ import OfflineBanner from './OfflineBanner.jsx';
 import InstallPrompt from './InstallPrompt.jsx';
 import ChangePasswordModal from './ChangePasswordModal';
 import QuickActions from './QuickActions';
+import ShortcutsDialog from './ShortcutsDialog';
 import useClickOutside from '../../lib/useClickOutside';
 import { roleLabel } from '../../lib/roleLabel';
 import {
@@ -228,6 +229,7 @@ export default function AppLayout() {
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [changePasswordOpen, setChangePasswordOpen] = useState(false);
   const [quickActionsOpen, setQuickActionsOpen] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
   // topbar user dropdown: closes on outside click AND Escape (shared hook)
   const userMenuRef = useRef(null);
   useClickOutside(userMenuRef, () => setUserOpen(false), { active: userOpen });
@@ -287,9 +289,12 @@ export default function AppLayout() {
       const typing = target instanceof HTMLElement && (
         target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)
       );
-      if (!typing && (event.key === '/' || event.key === '?')) {
+      if (!typing && event.key === '/') {
         event.preventDefault();
         setQuickActionsOpen(true);
+      } else if (!typing && event.key === '?') {
+        event.preventDefault();
+        setShortcutsOpen(true);
       }
     };
     document.addEventListener('keydown', onAppKeyDown, true);
@@ -514,6 +519,7 @@ export default function AppLayout() {
           </div>
           <div className="flex items-center gap-1 sm:gap-3 shrink-0">
             <QuickActions items={quickItems} open={quickActionsOpen} onOpenChange={setQuickActionsOpen} />
+            <ShortcutsDialog open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
             <InstallPrompt />
             <NotificationBell />
             <div className="relative" ref={userMenuRef}>
@@ -565,8 +571,10 @@ export default function AppLayout() {
 
         {changePasswordOpen && <ChangePasswordModal onClose={() => setChangePasswordOpen(false)} />}
 
-        <main className="flex-1 min-w-0 p-3 sm:p-5 xl:p-6 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
-          <div className="mx-auto max-w-[1600px]">
+        <main className="flex-1 min-w-0 p-3 sm:p-5 xl:p-6 pb-[max(1.25rem,env(safe-area-inset-bottom))] [padding-left:max(0.75rem,env(safe-area-inset-left))] [padding-right:max(0.75rem,env(safe-area-inset-right))] sm:[padding-left:max(1.25rem,env(safe-area-inset-left))] sm:[padding-right:max(1.25rem,env(safe-area-inset-right))]">
+          {/* Full-width on ultra-wide displays (`wide` = 1800px of content),
+              comfortably capped everywhere else so forms don't stretch. */}
+          <div className="mx-auto max-w-[1600px] wide:max-w-none">
             {/* Routes are lazy (see App.jsx). The boundary sits here, around
                 the content only, so the sidebar and header stay on screen
                 while the next page's code arrives instead of the whole app
