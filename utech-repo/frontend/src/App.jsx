@@ -62,6 +62,7 @@ const ProcessPage = lazyPage(() => import('./pages/process/ProcessPage.jsx'));
 const ExpensesPage = lazyPage(() => import('./pages/expense/ExpensesPage.jsx'));
 const PurchaseOrdersPage = lazyPage(() => import('./pages/purchase/PurchaseOrdersPage.jsx'));
 const PurchaseOrderForm = lazyPage(() => import('./pages/purchase/PurchaseOrderForm.jsx'));
+const PurchaseSuggestionsPage = lazyPage(() => import('./pages/purchase/PurchaseSuggestionsPage.jsx'));
 const PurchaseOrderView = lazyPage(() => import('./pages/purchase/PurchaseOrderView.jsx'));
 const GRNsPage = lazyPage(() => import('./pages/purchase/GRNsPage.jsx'));
 const GRNForm = lazyPage(() => import('./pages/purchase/GRNForm.jsx'));
@@ -71,9 +72,12 @@ const ProjectsPage = lazyPage(() => import('./pages/project/ProjectsPage.jsx'));
 const ProjectView = lazyPage(() => import('./pages/project/ProjectView.jsx'));
 const ReportsPage = lazyPage(() => import('./pages/reports/ReportsPage.jsx'));
 const GstReturnsPage = lazyPage(() => import('./pages/gst/GstReturnsPage.jsx'));
+const ReceivablesAgingPage = lazyPage(() => import('./pages/reports/ReceivablesAgingPage.jsx'));
+const ProductionPlanPage = lazyPage(() => import('./pages/production/ProductionPlanPage.jsx'));
 const SalesAnalytics = lazyPage(() => import('./pages/analytics/SalesAnalytics.jsx'));
 const ProductionAnalytics = lazyPage(() => import('./pages/analytics/ProductionAnalytics.jsx'));
 const InventoryAnalytics = lazyPage(() => import('./pages/analytics/InventoryAnalytics.jsx'));
+const InventoryAbcPage = lazyPage(() => import('./pages/analytics/InventoryAbcPage.jsx'));
 const SalesReturnsPage = lazyPage(() => import('./pages/salesReturns/SalesReturnsPage.jsx'));
 const SalesReturnForm = lazyPage(() => import('./pages/salesReturns/SalesReturnForm.jsx'));
 const PurchaseReturnsPage = lazyPage(() => import('./pages/purchaseReturns/PurchaseReturnsPage.jsx'));
@@ -236,6 +240,7 @@ export default function App() {
 
         <Route path="purchase-orders" element={<PurchaseOrdersPage />} />
         <Route path="purchase-orders/new" element={<PurchaseOrderForm />} />
+        <Route path="purchase-orders/suggestions" element={<PurchaseSuggestionsPage />} />
         <Route path="purchase-orders/:id" element={<PurchaseOrderView />} />
 
         <Route path="grns" element={<GRNsPage />} />
@@ -261,6 +266,7 @@ export default function App() {
         <Route path="back-orders/:id" element={<BackOrderForm />} />
 
         <Route path="production" element={<Navigate to="/production/batches" replace />} />
+        <Route path="production/plan" element={<ProductionPlanPage />} />
         <Route path="production/batches" element={<ProductionPage />} />
         <Route path="production/batches/new" element={<ProductionForm />} />
         <Route path="production/batches/:id" element={<ProductionForm />} />
@@ -284,10 +290,12 @@ export default function App() {
 
         <Route path="reports" element={<ReportsPage />} />
         <Route path="gst-returns" element={<GstReturnsPage />} />
+        <Route path="receivables-aging" element={<ReceivablesAgingPage />} />
 
         <Route path="analytics/sales" element={<SalesAnalytics />} />
         <Route path="analytics/production" element={<ProductionAnalytics />} />
         <Route path="analytics/inventory" element={<InventoryAnalytics />} />
+        <Route path="analytics/inventory-abc" element={<InventoryAbcPage />} />
       </Route>
       <Route path="*" element={<NotFound />} />
     </Routes>

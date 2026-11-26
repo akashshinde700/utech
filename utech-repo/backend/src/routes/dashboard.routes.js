@@ -12,5 +12,8 @@ router.use(requireAuth);
 // calls these, so gating here costs them nothing.
 router.get('/summary', requirePermission('invoice.read'), ah(ctrl.summary));
 router.get('/sales-analytics', requirePermission('invoice.read'), ah(ctrl.salesAnalytics));
+// Stock analytics is item data, not invoice data — use item.read so a store
+// keeper with inventory access can open it without invoice permissions.
+router.get('/inventory-abc.json', requirePermission('item.read'), ah(ctrl.inventoryAbc));
 
 module.exports = router;

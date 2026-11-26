@@ -165,3 +165,45 @@ describe('buildEinvoice', () => {
     expect(() => buildEinvoice({ companyGstin: '', invoice: intraInvoice })).toThrow(/COMPANY_GSTIN/);
   });
 });
+
+describe('pre-filing review warnings', () => {
+  it('flags a tax head that disagrees with the place of supply', () => {
+    const wrongHead = {
+      ...intraInvoice,
+      // Buyer in Karnataka (29) but CGST/SGST charged, no IGST.
+      party: { name: 'Other state', gstin: '29AABCU9603R1ZM', stateCode: '29' },
+      cgst: 9000, sgst: 9000, igst: 0,
+    };
+    const out = buildGstr1({ ...COMPANY, period: PERIOD, invoices: [wrongHead], salesReturns: [] });
+    expect(out.warnings.join(' ')).toMatch(/place of supply/i);
+    expect(out.warnings.join(' ')).toMatch(/INV-001/);
+  });
+
+  it('flags non-final documents, negative lines and a GSTIN typo without changing the JSON', () => {
+    const draft = {
+      ...intraInvoice, status: 'DRAFT',
+      party: { name: 'Typo buyer', gstin: '27AAPFU0939F1Z5', stateCode: '27' },
+      lines: [{ ...intraInvoice.lines[0], qty: -1, amount: -10000 }],
+    };
+    const out = buildGstr1({ ...COMPANY, period: PERIOD, invoices: [draft], salesReturns: [] });
+    const text = out.warnings.join(' ');
+    expect(text).toMatch(/not final issued/i);
+    expect(text).toMatch(/minus\/zero lines/i);
+    expect(text).toMatch(/check-digit/i);
+    // advisory warnings never alter the portal payload
+    expect(out.b2b[0].inv[0].inum).toBe('INV-001');
+  });
+
+  it('carries the same review warnings into the 3B worksheet', () => {
+    // Buyer in Maharashtra (home state) but IGST charged — should be CGST+SGST.
+    const wrongHead = {
+      ...intraInvoice,
+      party: { name: 'Home state buyer', gstin: '27AAPFU0939F1ZV', stateCode: '27' },
+      igst: 9000, cgst: 0, sgst: 0,
+    };
+    const out = buildGstr3b({ ...COMPANY, period: PERIOD, invoices: [wrongHead], salesReturns: [] });
+    const text = out.warnings.join(' ');
+    expect(text).toMatch(/ITC/);
+    expect(text).toMatch(/place of supply/i);
+  });
+});

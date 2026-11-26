@@ -103,9 +103,11 @@ const NAV_SECTIONS = [
       // gated on item.read because that is what /api/boms actually checks; the
       // seeded bom.* keys exist but no route reads them (see AUD-104)
       { to: '/boms', label: 'BOMs', icon: Package, perm: 'item.read' },
+      { to: '/production/plan', label: 'Production Plan', icon: Factory, perm: 'jobcard.read' },
       { to: '/production/batches', label: 'Production Batches', icon: Factory, perm: 'jobcard.read' },
       { to: '/production/shifts', label: 'Shifts', icon: Cog, perm: 'jobcard.read' },
       { to: '/purchase-orders', label: 'Purchase Orders', icon: ShoppingCart, perm: 'purchase.read' },
+      { to: '/purchase-orders/suggestions', label: 'Reorder Suggestions', icon: ShoppingCart, perm: 'purchase.read' },
       { to: '/grns', label: 'GRN (Stock In)', icon: PackageCheck, perm: 'grn.read' },
       { to: '/purchase-returns', label: 'Purchase Returns', icon: ArrowLeftToLine, perm: 'purchase.read' },
       { to: '/back-orders', label: 'Back Orders', icon: ClipboardList, perm: 'invoice.read' },
@@ -139,10 +141,12 @@ const NAV_SECTIONS = [
     icon: BarChart3,
     items: [
       { to: '/reports', label: 'Reports', icon: FileSpreadsheet, perm: 'report.read' },
+      { to: '/receivables-aging', label: 'Receivables Ageing', icon: FileSpreadsheet, perm: 'report.read' },
       { to: '/gst-returns', label: 'GST Filing', icon: FileSpreadsheet, perm: 'report.read' },
       { to: '/analytics/sales', label: 'Sales Analytics', icon: BarChart3 },
       { to: '/analytics/production', label: 'Production Analytics', icon: BarChart3 },
       { to: '/analytics/inventory', label: 'Inventory Analytics', icon: BarChart3 },
+      { to: '/analytics/inventory-abc', label: 'Inventory ABC / EOQ', icon: BarChart3, perm: 'item.read' },
     ],
   },
   {
@@ -258,6 +262,9 @@ export default function AppLayout() {
       { label: 'New Customer Quotation', to: '/quotations/new?type=CUSTOMER', description: 'Prepare a customer quotation', permission: 'customerQuotation.create', keywords: 'sales estimate quotation create' },
       { label: 'New Vendor Quotation', to: '/quotations/new?type=VENDOR', description: 'Record a vendor quotation', permission: 'vendorQuotation.create', keywords: 'purchase procurement estimate create' },
       { label: 'New Purchase Order', to: '/purchase-orders/new', description: 'Create a purchase order', permission: 'purchase.create', keywords: 'procurement vendor create' },
+      { label: 'Reorder Suggestions', to: '/purchase-orders/suggestions', description: 'Turn low stock into a draft purchase order', permission: 'purchase.read', keywords: 'reorder low stock purchase suggestion' },
+      { label: 'Production Plan', to: '/production/plan', description: 'Explode open demand through BOMs', permission: 'jobcard.read', keywords: 'production plan material requirement' },
+      { label: 'Receivables Ageing', to: '/receivables-aging', description: 'Outstanding invoices by due date', permission: 'report.read', keywords: 'collections outstanding ageing' },
       { label: 'New Customer', to: '/parties/new?type=CUSTOMER', description: 'Add a customer record', permission: 'customerParty.create', keywords: 'party customer create' },
       { label: 'New Vendor', to: '/parties/new?type=VENDOR', description: 'Add a vendor record', permission: 'vendorParty.create', keywords: 'party vendor supplier create' },
       { label: 'New Item', to: '/items/new', description: 'Add an inventory item', permission: 'item.create', keywords: 'stock material create' },

@@ -50,7 +50,7 @@ async function create(req, res) {
   data.endDate = parseDate(req.body.endDate);
   const code = data.code || (await nextCode('project', 'project'));
   const p = await prisma.project.create({ data: { ...data, code } });
-  audit(req, 'create', 'Project', p.id, { code: p.code, name: p.name });
+  await audit(req, 'create', 'Project', p.id, { code: p.code, name: p.name });
   res.status(201).json(p);
 }
 
@@ -64,14 +64,14 @@ async function update(req, res) {
   if (req.body.startDate !== undefined) data.startDate = parseDate(req.body.startDate);
   if (req.body.endDate !== undefined) data.endDate = parseDate(req.body.endDate);
   const p = await prisma.project.update({ where: { id }, data });
-  audit(req, 'update', 'Project', id, { code: p.code, name: p.name });
+  await audit(req, 'update', 'Project', id, { code: p.code, name: p.name });
   res.json(p);
 }
 
 async function remove(req, res) {
   const id = parseInt(req.params.id, 10);
   await prisma.project.delete({ where: { id } });
-  audit(req, 'delete', 'Project', id);
+  await audit(req, 'delete', 'Project', id);
   res.json({ ok: true });
 }
 
@@ -102,7 +102,7 @@ async function addItem(req, res) {
   const updated = await prisma.item.update({
     where: { id: itemId }, data: { projectId }, select: PROJECT_ITEM_SELECT,
   });
-  audit(req, 'update', 'Item', itemId, { linkedToProject: projectId });
+  await audit(req, 'update', 'Item', itemId, { linkedToProject: projectId });
   res.status(201).json(updated);
 }
 
@@ -112,7 +112,7 @@ async function removeItem(req, res) {
   const item = await prisma.item.findUnique({ where: { id: itemId }, select: { projectId: true } });
   if (!item || item.projectId !== projectId) throw new HttpError(404, 'Item is not linked to this project');
   await prisma.item.update({ where: { id: itemId }, data: { projectId: null } });
-  audit(req, 'update', 'Item', itemId, { unlinkedFromProject: projectId });
+  await audit(req, 'update', 'Item', itemId, { unlinkedFromProject: projectId });
   res.json({ ok: true });
 }
 
@@ -137,7 +137,7 @@ async function createTask(req, res) {
   if (req.body.dueDate !== undefined) data.dueDate = parseDate(req.body.dueDate);
   if (req.body.completedAt !== undefined) data.completedAt = parseDate(req.body.completedAt);
   const t = await prisma.projectTask.create({ data: { ...data, projectId } });
-  audit(req, 'create', 'ProjectTask', t.id);
+  await audit(req, 'create', 'ProjectTask', t.id);
   res.status(201).json(t);
 }
 
@@ -160,7 +160,7 @@ async function updateTask(req, res) {
   if (req.body.dueDate !== undefined) data.dueDate = parseDate(req.body.dueDate);
   if (req.body.completedAt !== undefined) data.completedAt = parseDate(req.body.completedAt);
   const t = await prisma.projectTask.update({ where: { id: taskId }, data });
-  audit(req, 'update', 'ProjectTask', taskId);
+  await audit(req, 'update', 'ProjectTask', taskId);
   res.json(t);
 }
 
@@ -168,7 +168,7 @@ async function deleteTask(req, res) {
   const taskId = parseInt(req.params.taskId, 10);
   await assertTaskInProject(parseInt(req.params.id, 10), taskId);
   await prisma.projectTask.delete({ where: { id: taskId } });
-  audit(req, 'delete', 'ProjectTask', taskId);
+  await audit(req, 'delete', 'ProjectTask', taskId);
   res.json({ ok: true });
 }
 

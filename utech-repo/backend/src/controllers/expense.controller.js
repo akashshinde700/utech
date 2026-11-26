@@ -55,7 +55,7 @@ async function create(req, res) {
       createdById: req.user ? req.user.id : null,
     },
   });
-  audit(req, 'create', 'Expense', e.id, { number, amount: req.body.amount });
+  await audit(req, 'create', 'Expense', e.id, { number, amount: req.body.amount });
   res.status(201).json(e);
 }
 
@@ -68,14 +68,14 @@ async function update(req, res) {
   }
   if (data.date !== undefined) data.date = parseDate(data.date, 'expense date');
   const e = await prisma.expense.update({ where: { id }, data });
-  audit(req, 'update', 'Expense', id);
+  await audit(req, 'update', 'Expense', id);
   res.json(e);
 }
 
 async function remove(req, res) {
   const id = parseInt(req.params.id, 10);
   await prisma.expense.delete({ where: { id } });
-  audit(req, 'delete', 'Expense', id);
+  await audit(req, 'delete', 'Expense', id);
   res.json({ ok: true });
 }
 

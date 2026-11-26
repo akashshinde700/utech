@@ -12,6 +12,7 @@
 // user to review those sections before filing.
 
 const Decimal = require('decimal.js');
+const { gstinHealth } = require('../utils/gstin');
 const Money = Decimal.clone({ precision: 40, rounding: Decimal.ROUND_HALF_UP });
 const dec = (v) => new Money(v == null ? 0 : v);
 const rs = (v) => dec(v).toDecimalPlaces(2).toNumber();
@@ -150,6 +151,79 @@ function hsnOf(line) {
 }
 
 /**
+ * Pre-filing review of the register. The portal JSON is built from whatever
+ * the books contain; these checks catch the traps a correct-looking total
+ * hides (Fortax GSTR-1/3B skill + GitHub GST billing projects). Warnings are
+ * advisory: they travel in the X-GST-Warnings header and never block a
+ * download, because the CA — not this code — decides how to fix an invoice.
+ */
+function reviewGstRegister({ invoices = [], salesReturns = [], companyStateCode = null }) {
+  const warnings = [];
+  const add = (message) => { if (!warnings.includes(message)) warnings.push(message); };
+  const buckets = {
+    notFinal: [], mismatch: [], negative: [], missingPartyGstin: [], badGstin: [],
+  };
+  const flag = (key, number) => { if (buckets[key].length < 3) buckets[key].push(number); };
+  const more = (key, count) => (count > 3 ? ` (+${count - 3} more)` : '');
+
+  let notFinalCount = 0;
+  let mismatchCount = 0;
+  let negativeCount = 0;
+  let missingGstinCount = 0;
+  let badGstinCount = 0;
+  const checkedGstins = new Set();
+
+  for (const inv of invoices) {
+    if (inv.status !== 'ISSUED' && inv.status !== 'PARTIALLY_PAID') {
+      notFinalCount += 1;
+      flag('notFinal', `${inv.number} (${inv.status})`);
+    }
+    const pos = posOf(inv, companyStateCode);
+    const cgst = Number(inv.cgst || 0);
+    const sgst = Number(inv.sgst || 0);
+    const igst = Number(inv.igst || 0);
+    if ((pos && companyStateCode && pos !== companyStateCode && (cgst > 0 || sgst > 0) && igst === 0)
+      || (pos && companyStateCode && pos === companyStateCode && igst > 0)) {
+      mismatchCount += 1;
+      flag('mismatch', inv.number);
+    }
+    if ((inv.lines || []).some((l) => Number(l.qty) <= 0 || Number(l.amount ?? l.val ?? 0) < 0)) {
+      negativeCount += 1;
+      flag('negative', inv.number);
+    }
+    const gstin = inv.party && inv.party.gstin ? String(inv.party.gstin).trim().toUpperCase() : '';
+    if (!gstin) {
+      missingGstinCount += 1;
+      flag('missingPartyGstin', inv.number);
+    } else if (!checkedGstins.has(gstin)) {
+      checkedGstins.add(gstin);
+      const health = gstinHealth(gstin);
+      if (!health.checksumValid) {
+        badGstinCount += 1;
+        flag('badGstin', gstin);
+      }
+    }
+  }
+
+  if (notFinalCount) add(`Review before filing: ${notFinalCount} document(s) are not final issued invoices${more('notFinal', notFinalCount)} — ${buckets.notFinal.join(', ')}.`);
+  if (mismatchCount) add(`Tax head may not match place of supply on ${mismatchCount} invoice(s)${more('mismatch', mismatchCount)} — ${buckets.mismatch.join(', ')}. IGST is due for other states, CGST+SGST within the state.`);
+  if (negativeCount) add(`Check minus/zero lines on ${negativeCount} invoice(s)${more('negative', negativeCount)} — ${buckets.negative.join(', ')}. Discounts and refunds need a credit note, not a negative line.`);
+  if (missingGstinCount) add(`${missingGstinCount} invoice(s)${more('missingPartyGstin', missingGstinCount)} have no buyer GSTIN — confirm B2C place of supply before filing.`);
+  if (badGstinCount) add(`${badGstinCount} GSTIN(s) failed the local check-digit test${more('badGstin', badGstinCount)} — ${buckets.badGstin.join(', ')}. Verify the digits before upload.`);
+
+  const hasReturns = salesReturns.some((r) => r.status === 'PROCESSED');
+  if (hasReturns) add('Credit notes are reported in the CDN section only when processed; confirm the original invoice number and reason match the portal record.');
+  if (invoices.some((inv) => (inv.lines || []).some((l) => !hsnOf(l)))) {
+    add('Confirm the HSN summary digit rule for this period (4 digits up to ₹5 crore aggregate turnover, 6 digits above) before filing.');
+  }
+  return warnings;
+}
+
+function dedupeWarnings(warnings) {
+  return [...new Set(warnings.filter(Boolean))];
+}
+
+/**
  * GSTR-1 "draft for filing" JSON. Sections the app cannot know (amendments,
  * reverse charge, nil-rated/exempt, exports under LUT, cess) are omitted or
  * zero rather than guessed. Missing HSN codes are reported in the warnings
@@ -267,6 +341,7 @@ function buildGstr1({ companyGstin, companyStateCode, period, invoices = [], sal
   }));
 
   if (missingHsn) warnings.push(`${missingHsn} line(s) have no HSN code — fill Item → HSN before filing.`);
+  warnings.push(...reviewGstRegister({ invoices, salesReturns, companyStateCode }));
 
   return {
     gstin: companyGstin,
@@ -286,7 +361,7 @@ function buildGstr1({ companyGstin, companyStateCode, period, invoices = [], sal
         doc_val: rs(invValue),
       }],
     },
-    warnings,
+    warnings: dedupeWarnings(warnings),
   };
 }
 
@@ -342,9 +417,10 @@ function buildGstr3b({ companyGstin, period, invoices = [], salesReturns = [] })
       igst: Math.max(0, totals.iamt),
       cess: 0,
     },
-    warnings: [
+    warnings: dedupeWarnings([
       'ITC, reverse charge, interest and prior-period adjustments are NOT derived by UTech ERP — review and edit before filing.',
-    ],
+      ...reviewGstRegister({ invoices, salesReturns, companyStateCode: stateCodeOf(companyGstin) }),
+    ]),
   };
 }
 

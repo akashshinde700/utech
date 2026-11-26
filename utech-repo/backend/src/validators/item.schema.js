@@ -32,4 +32,14 @@ const itemBase = {
 const createItemSchema = z.object(itemBase);
 const updateItemSchema = partialNoDefaults(z.object(itemBase));
 
-module.exports = { createItemSchema, updateItemSchema };
+// The live weight preview is a POST because the size string can be long, but
+// it reads nothing. Cap its inputs the same way the item master does so a
+// malformed body cannot run the regex-heavy size parser on arbitrary blobs.
+const weightPreviewSchema = z.object({
+  size: z.string().max(191).optional().nullable(),
+  name: z.string().max(191).optional().nullable(),
+  metal: z.string().max(60).optional().nullable(),
+  shape: z.string().max(32).optional().nullable(),
+});
+
+module.exports = { createItemSchema, updateItemSchema, weightPreviewSchema };

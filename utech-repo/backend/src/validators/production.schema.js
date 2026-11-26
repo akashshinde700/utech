@@ -1,13 +1,21 @@
 'use strict';
 const { z } = require('zod');
 const { partialNoDefaults } = require('./partial');
+const { quantity } = require('./precision');
 
-// matches the completeBatch handler body: { qtyProduced, qtyRejected? } —
-// unvalidated quantities used to allow NaN/negative stock movements
+// The completion handler posts qtyProduced to finished-goods stock and writes
+// qtyRejected off to scrap. Match stockService's DECIMAL(14,3) contract here
+// so an over-precise or absurd value is rejected before the transaction opens,
+// rather than being silently rounded by the database. Zero/zero completions
+// are rejected: they close a batch without any physical result, making the
+// ledger and the batch disagree about what happened.
 const completeBatchSchema = z.object({
-  qtyProduced: z.number().nonnegative(),
-  qtyRejected: z.number().nonnegative().optional(),
-});
+  qtyProduced: quantity(z.number().nonnegative()),
+  qtyRejected: quantity(z.number().nonnegative()).optional().default(0),
+}).refine(
+  (v) => Number(v.qtyProduced) + Number(v.qtyRejected) > 0,
+  'Enter a produced or rejected quantity greater than zero'
+);
 
 const materialSchema = z.object({
   itemId: z.number().int().positive(),
