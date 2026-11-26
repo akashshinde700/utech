@@ -107,8 +107,8 @@ export default function RecordReturnModal({ workOrder, onClose, onSaved }) {
     <Modal
       open
       onClose={onClose}
-      title="Record Return from Vendor"
-      description={`${workOrder.number} — ${workOrder.party?.name}`}
+      title="Record return note from vendor"
+      description={`${workOrder.number} — ${workOrder.party?.name}. This updates sent/received quantities only; stock returns are booked by a GRN against the purchase order.`}
       size="lg"
       footer={
         <>

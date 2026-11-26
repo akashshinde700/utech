@@ -108,6 +108,7 @@ Company stock aur ledger ki quantities maximum **3 decimal places** tak rakhein,
 2. Lot detail me available quantity dekhein. **Consume**, **Dispatch** ya **Return** action tabhi karein jab woh physical action ho chuka ho. Har action customer lot ledger ghatata hai; company stock number change nahi hota.
 3. Vendor ko process ke liye bhejna ho to **Customer Inventory → Vendor Dispatch (Jobwork) → New jobwork** me correct owner **Customer** aur sahi customer lot select karein. Company material ke liye owner **Company** choose karein. Vendor aur lines fill karke save karein.
 4. Vendor se maal wapas aane par jobwork list me challan ke saamne **Receive** karein. Received aur rejected-but-physically-returned quantities relevant owner ke stock/lot me wapas aati hain. Partial receipt possible hai; total sent se zyada receive/reject nahi kar sakte. Physical count aur quality status alag se check karein.
+5. **Customer Inventory → Vendor Dispatch (Jobwork)** se alag, **Vendor Work Orders** me bhejne par `JOBWORK_OUT` se company stock ghatta hai. Yahin ka **Record Return Note** sirf line quantities update karta hai — stock wapas nahi badhta. Stock wapas aane ke liye us work order se PO banayein aur us PO ke against **GRN** book karein (ya upar wale Jobwork module ka Receive use karein). Isliye dono ka matlab same nahi hai.
 
 ## 8. Demo par ek poora practice example
 

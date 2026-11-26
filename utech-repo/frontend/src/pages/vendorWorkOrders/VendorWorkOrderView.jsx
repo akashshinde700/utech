@@ -76,7 +76,7 @@ export default function VendorWorkOrderView() {
               <button className="btn-primary" onClick={() => setShowSend(true)}><Send className="w-4 h-4" /> Send to Vendor</button>
             )}
             {canReceive && (
-              <button className="btn-primary" onClick={() => setShowReceive(true)}><PackageCheck className="w-4 h-4" /> Record Return</button>
+              <button className="btn-primary" onClick={() => setShowReceive(true)} title="Records expected/actual return quantities. Stock comes back through a GRN against the purchase order."><PackageCheck className="w-4 h-4" /> Record Return Note</button>
             )}
           </div>
         }
