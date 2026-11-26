@@ -1,7 +1,12 @@
+import { TAILWIND_SCREENS } from './src/lib/breakpoints.js';
+
 /** @type {import('tailwindcss').Config} */
 export default {
   content: ['./index.html', './src/**/*.{js,jsx}'],
   theme: {
+    // Single source of truth in src/lib/breakpoints.js; the default sm/md/lg/
+    // xl/2xl values are unchanged, extra names describe real UTech layouts.
+    screens: TAILWIND_SCREENS,
     extend: {
       colors: {
         // Brand = violet (the ERP's original identity). Every `brand-*`
