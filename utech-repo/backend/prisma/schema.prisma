@@ -460,7 +460,7 @@ model StockLedger {
   itemId        Int?
   item          Item?    @relation(fields: [itemId], references: [id])
   date          DateTime
-  refType       String // "GRN" | "GRN_CANCEL" | "DISPATCH" | "JOBWORK_OUT" | "JOBWORK_IN" | "JOBWORK_CANCEL" | "PRODUCTION" | "SALES_RETURN" | "PURCHASE_RETURN" | "CUSTOMER_INWARD" | "CUSTOMER_DISPATCH" | "ADJUSTMENT" | "OPENING"
+  refType       String // "GRN" | "GRN_CANCEL" | "DISPATCH" | "DISPATCH_CANCEL" | "JOBWORK_OUT" | "JOBWORK_IN" | "JOBWORK_CANCEL" | "PRODUCTION" | "SALES_RETURN" | "PURCHASE_RETURN" | "CUSTOMER_INWARD" | "CUSTOMER_DISPATCH" | "ADJUSTMENT" | "OPENING"
   refId         Int?
   qtyIn         Decimal  @default(0.000) @db.Decimal(14, 3)
   qtyOut        Decimal  @default(0.000) @db.Decimal(14, 3)

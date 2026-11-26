@@ -73,6 +73,7 @@ const NAV_TO_MOUNT = {
   '/vendor-work-orders': '/api/vendor-work-orders',
   '/stock': '/api/stock',
   '/reports': '/api/reports',
+  '/gst-returns': '/api/reports',
   '/users': '/api/users',
   '/roles': '/api/roles',
   '/departments': '/api/departments',

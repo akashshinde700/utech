@@ -81,7 +81,21 @@ module.exports = {
   UPLOAD_DIR: process.env.UPLOAD_DIR || './uploads',
   MAX_UPLOAD_MB: parseInt(process.env.MAX_UPLOAD_MB || '10', 10),
 
-  // default Tally XML server (HTTP ODBC); syncToTally also accepts private-LAN
-  // endpoints, but never arbitrary public URLs (SSRF guard)
+  // GST return / e-invoice identity. seller details are required to build a
+  // GST INV-01 payload; a missing GSTIN is reported as a clear 400, never
+  // silently replaced with a placeholder that would be rejected by the portal.
+  COMPANY_STATE_CODE: (process.env.COMPANY_STATE_CODE || '').trim() || null,
+  COMPANY_GSTIN: (process.env.COMPANY_GSTIN || '').trim() || null,
+  COMPANY_NAME: (process.env.COMPANY_NAME || '').trim() || null,
+  COMPANY_ADDRESS: (process.env.COMPANY_ADDRESS || '').trim() || null,
+  COMPANY_EMAIL: (process.env.COMPANY_EMAIL || '').trim() || null,
+  COMPANY_PHONE: (process.env.COMPANY_PHONE || '').trim() || null,
+
+  // Tally ledger names used when importing sales vouchers. Set these to the
+  // exact ledger names in the Tally company before a first import.
   TALLY_ENDPOINT: process.env.TALLY_ENDPOINT || 'http://localhost:9000',
+  TALLY_SALES_LEDGER: process.env.TALLY_SALES_LEDGER || 'Sales',
+  TALLY_CGST_LEDGER: process.env.TALLY_CGST_LEDGER || 'CGST',
+  TALLY_SGST_LEDGER: process.env.TALLY_SGST_LEDGER || 'SGST',
+  TALLY_IGST_LEDGER: process.env.TALLY_IGST_LEDGER || 'IGST',
 };
