@@ -4,21 +4,23 @@ const HttpError = require('../utils/httpError');
 const { audit } = require('../utils/audit');
 const env = require('../config/env');
 const dayjs = require('dayjs');
+const { localDayStart } = require('../utils/dates');
+const {
+  envelope, ledgerXml, stockItemXml, voucherXml,
+} = require('../services/tallyXml');
 
 /**
  * TALLY EXPORT - MULTI-VERSION SUPPORT
- * 
- * Supports multiple Tally versions with different XML formats:
- * - Tally.ERP 9 (Legacy)
- * - Tally Prime 2.0+
- * - Tally Prime 2.1+
- * 
- * XML format varies by version. Use version parameter to select format.
- * Default version: 'prime2.1'
+ *
+ * - Tally.ERP 9 (UDF namespace)
+ * - Tally Prime 2.0+ / 2.1+ (TALLY namespace)
+ *
+ * Files are complete Import Data envelopes (not bare export fragments), so
+ * they can be dropped into Tally's Import Data screen or POSTed to its HTTP
+ * server. See docs/GST_AND_TALLY.md for the ledger-name settings.
  */
-
 const TALLY_VERSIONS = {
-  'erp9': {
+  erp9: {
     name: 'Tally.ERP 9',
     namespace: 'UDF',
     ledgerParent: { CUSTOMER: 'Sundry Debtors', VENDOR: 'Sundry Creditors' },
@@ -39,16 +41,13 @@ function getTallyConfig(version = 'prime2.1') {
   return TALLY_VERSIONS[version] || TALLY_VERSIONS['prime2.1'];
 }
 
-// Tally XML is consumed by a parser that treats everything literally — party
-// names like "A <B> & Sons" would otherwise break the envelope (or inject
-// elements). Escape every piece of user text before interpolation.
-function xmlEscape(value) {
-  return String(value == null ? '' : value)
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&apos;');
+function tallyLedgerConfig() {
+  return {
+    salesLedger: env.TALLY_SALES_LEDGER,
+    cgstLedger: env.TALLY_CGST_LEDGER,
+    sgstLedger: env.TALLY_SGST_LEDGER,
+    igstLedger: env.TALLY_IGST_LEDGER,
+  };
 }
 
 // syncToTally POSTs whatever it is given to an endpoint — without a guard that
@@ -78,151 +77,113 @@ function assertAllowedTallyEndpoint(endpoint) {
   if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
     throw new HttpError(400, 'Tally endpoint must use http or https');
   }
+  // Never forward a client-supplied credential to a LAN host, and never let a
+  // browser-supplied username/password smuggle a second origin into the URL.
+  if (parsed.username || parsed.password) {
+    throw new HttpError(400, 'Tally endpoint must not contain credentials');
+  }
   const envHost = env.TALLY_ENDPOINT ? new URL(env.TALLY_ENDPOINT).hostname : null;
   if (!isPrivateLanHost(parsed.hostname) && parsed.hostname !== envHost) {
     throw new HttpError(400, 'Tally sync is restricted to the local network or the configured Tally server');
   }
+  return parsed.toString();
 }
 
-function generateLedgerXml(party, config) {
-  const parent = config.ledgerParent[party.type] || 'Sundry Debtors';
-  return `
-    <LEDGER>
-      <NAME>${xmlEscape(party.code)}</NAME>
-      <PARENT>${xmlEscape(parent)}</PARENT>
-      <ADDRESS>${xmlEscape(party.addressLine1)}</ADDRESS>
-      <COUNTRY>${xmlEscape(party.country || 'India')}</COUNTRY>
-      ${party.gstin ? `<GSTIN>${xmlEscape(party.gstin)}</GSTIN>` : ''}
-      ${party.pan ? `<PANNUMBER>${xmlEscape(party.pan)}</PANNUMBER>` : ''}
-      <PINCODE>${xmlEscape(party.pincode)}</PINCODE>
-      <STATE>${xmlEscape(party.state)}</STATE>
-    </LEDGER>`;
-}
-
-function generateStockItemXml(item, _config) {
-  return `
-    <STOCKITEM>
-      <NAME>${xmlEscape(item.code)}</NAME>
-      <PARENT>Stock Items</PARENT>
-      <BASEUNITS>${xmlEscape(item.uom?.code || 'Nos')}</BASEUNITS>
-      ${item.hsnCode ? `<HSNCODE>${xmlEscape(item.hsnCode)}</HSNCODE>` : ''}
-      <GSTAPPLICABILITY>${Number(item.gstRate) > 0 ? 'Yes' : 'No'}</GSTAPPLICABILITY>
-      <GSTRATE>${Number(item.gstRate || 0)}</GSTRATE>
-      <RATE>${Number(item.saleRate || 0)}</RATE>
-    </STOCKITEM>`;
-}
-
-function generateVoucherXml(invoice, _config) {
-  const lines = invoice.lines.map(line => `
-        <ALLINVENTORYENTRIES>
-          <STOCKITEMNAME>${xmlEscape(line.item?.code)}</STOCKITEMNAME>
-          <RATE>${Number(line.rate || 0)}</RATE>
-          <QUANTITY>${Number(line.qty || 0)}</QUANTITY>
-          <AMOUNT>${Number(line.amount || 0)}</AMOUNT>
-        </ALLINVENTORYENTRIES>`).join('');
-
-  return `
-  <VOUCHER>
-    <DATE>${dayjs(invoice.date).format('YYYY-MM-DD')}</DATE>
-    <VOUCHERTYPENAME>Sales</VOUCHERTYPENAME>
-    <PARTYLEDGERNAME>${xmlEscape(invoice.party?.code)}</PARTYLEDGERNAME>
-    <NARRATION>${xmlEscape(invoice.notes)}</NARRATION>
-    <ALLINVENTORYENTRIES.LIST>${lines}
-    </ALLINVENTORYENTRIES.LIST>
-    <LEDGERENTRIES.LIST>
-      <LEDGERENTRIES>
-        <LEDGERNAME>${xmlEscape(invoice.party?.code)}</LEDGERNAME>
-        <ISDEBIT>No</ISDEBIT>
-        <AMOUNT>${Number(invoice.total || 0)}</AMOUNT>
-      </LEDGERENTRIES>
-    </LEDGERENTRIES.LIST>
-  </VOUCHER>`;
+// Tally XML dates are YYYYMMDD. Reject nonsense here instead of handing an
+// Invalid Date to Prisma and returning a 500.
+function dateFilter(from, to) {
+  if (!from && !to) return undefined;
+  const valid = (v) => typeof v === 'string' && !!localDayStart(v);
+  if (from && !valid(from)) throw new HttpError(400, 'Invalid from date. Use YYYY-MM-DD.');
+  if (to && !valid(to)) throw new HttpError(400, 'Invalid to date. Use YYYY-MM-DD.');
+  return {
+    ...(from && { gte: new Date(`${from}T00:00:00`) }),
+    ...(to && { lt: dayjs(to).add(1, 'day').startOf('day').toDate() }),
+  };
 }
 
 async function exportMasters(req, res) {
   const { type, version = 'prime2.1' } = req.query;
   const config = getTallyConfig(version);
-  
+
   let data = [];
-  let xml = '';
-  
+  let messages = '';
+
   if (type === 'parties') {
-    data = await prisma.party.findMany({
-      where: { isActive: true },
-    });
-    xml = data.map(party => generateLedgerXml(party, config)).join('\n');
+    data = await prisma.party.findMany({ where: { isActive: true } });
+    messages = data.map((party) => ledgerXml(party, config.ledgerParent.CUSTOMER)).join('\n');
   } else if (type === 'items') {
     data = await prisma.item.findMany({
       where: { isActive: true },
       include: { uom: { select: { code: true } } },
     });
-    xml = data.map(item => generateStockItemXml(item, config)).join('\n');
+    messages = data.map(stockItemXml).join('\n');
   } else {
     throw new HttpError(400, 'Invalid type. Use: parties, items');
   }
 
-  const fullXml = `<TALLYMESSAGE xmlns="${config.namespace}">${xml}</TALLYMESSAGE>`;
-
+  const xml = envelope(messages, { reportName: 'All Masters', namespace: config.namespace });
   await audit(req, 'tallyExport', type, null, { count: data.length, version });
-  
-  res.set('Content-Type', 'application/xml');
-  res.send(fullXml);
+  res.set('Content-Type', 'application/xml; charset=utf-8');
+  res.send(xml);
 }
 
 async function exportVouchers(req, res) {
   const { type, from, to, version = 'prime2.1' } = req.query;
   const config = getTallyConfig(version);
-  
+
   let data = [];
-  let xml = '';
-  
+  let messages = '';
+
   if (type === 'invoices') {
     data = await prisma.invoice.findMany({
       where: {
-        date: from || to ? {
-          ...(from && { gte: new Date(from) }),
-          ...(to && { lte: new Date(to) }),
-        } : undefined,
+        date: dateFilter(from, to),
         status: { in: ['ISSUED', 'PAID', 'PARTIALLY_PAID'] },
       },
       include: {
         party: { select: { code: true, name: true, gstin: true } },
         lines: { include: { item: { select: { code: true, name: true, hsnCode: true, gstRate: true } } } },
       },
+      orderBy: [{ date: 'asc' }, { id: 'asc' }],
     });
-    xml = data.map(invoice => generateVoucherXml(invoice, config)).join('\n');
+    messages = data.map((invoice) => voucherXml(invoice, tallyLedgerConfig())).join('\n');
   } else {
     throw new HttpError(400, 'Invalid type. Use: invoices');
   }
 
-  const fullXml = `<TALLYMESSAGE xmlns="${config.namespace}">${xml}</TALLYMESSAGE>`;
-
+  const xml = envelope(messages, { reportName: 'Vouchers', namespace: config.namespace });
   await audit(req, 'tallyExport', type, null, { count: data.length, from, to, version });
-  
-  res.set('Content-Type', 'application/xml');
-  res.send(fullXml);
+  res.set('Content-Type', 'application/xml; charset=utf-8');
+  res.send(xml);
 }
 
 async function syncToTally(req, res) {
   const { endpoint, data, version = 'prime2.1' } = req.body;
-
-  // Tally accepts XML via HTTP at default port 9000 — but never POST to an
-  // arbitrary user-supplied URL: allow only private-LAN http(s) hosts or the
-  // configured Tally server (SSRF guard)
   const axios = require('axios');
+  const MAX_XML_BYTES = 5 * 1024 * 1024;
 
   try {
+    if (typeof data !== 'string' || !data.trim()) {
+      throw new HttpError(400, 'Provide the XML to push in the `data` field');
+    }
+    if (Buffer.byteLength(data, 'utf8') > MAX_XML_BYTES) {
+      throw new HttpError(400, 'Tally XML is larger than 5 MB — split the export into smaller batches');
+    }
     const config = getTallyConfig(version);
-    const tallyEndpoint = endpoint || env.TALLY_ENDPOINT;
-    assertAllowedTallyEndpoint(tallyEndpoint);
+    const tallyEndpoint = assertAllowedTallyEndpoint(endpoint || env.TALLY_ENDPOINT);
 
+    // maxRedirects: 0 is essential. The host check above is useless if axios
+    // follows a 302 from a LAN host to 169.254.169.254 or a public address.
     const response = await axios.post(tallyEndpoint, data, {
       headers: { 'Content-Type': 'application/xml' },
       timeout: 30000,
+      maxRedirects: 0,
+      maxContentLength: MAX_XML_BYTES,
+      maxBodyLength: MAX_XML_BYTES,
     });
-    
+
     await audit(req, 'tallySync', 'Manual', null, { endpoint: tallyEndpoint, version, success: true });
-    
     res.json({
       success: true,
       message: 'Data synced to Tally',
@@ -233,8 +194,6 @@ async function syncToTally(req, res) {
   } catch (error) {
     await audit(req, 'tallySync', 'Manual', null, { endpoint, version, success: false, error: error.message });
 
-    // validation errors (bad URL, SSRF guard) carry their own status — only
-    // genuine connectivity/Tally failures fall back to the generic 500
     if (error instanceof HttpError) {
       return res.status(error.statusCode).json({
         success: false,
@@ -246,14 +205,14 @@ async function syncToTally(req, res) {
       success: false,
       message: 'Failed to sync to Tally',
       error: error.message,
-      note: 'Ensure Tally is running and HTTP ODBC is enabled',
+      note: 'Ensure Tally is running, HTTP/ODBC is enabled on port 9000, and the ledger names match.',
     });
   }
 }
 
 async function getVersions(req, res) {
   res.json({
-    supportedVersions: Object.keys(TALLY_VERSIONS).map(key => ({
+    supportedVersions: Object.keys(TALLY_VERSIONS).map((key) => ({
       code: key,
       name: TALLY_VERSIONS[key].name,
       namespace: TALLY_VERSIONS[key].namespace,
@@ -262,4 +221,8 @@ async function getVersions(req, res) {
   });
 }
 
-module.exports = { exportMasters, exportVouchers, syncToTally, getVersions };
+module.exports = {
+  exportMasters, exportVouchers, syncToTally, getVersions,
+  // exported for unit tests of the SSRF / date guards
+  assertAllowedTallyEndpoint, dateFilter,
+};

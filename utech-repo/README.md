@@ -103,6 +103,16 @@ always offers a manual kg/m override. Read
 table — it documents the formulas, the deliberate differences from the APK, the
 known data issues and what is still left to port.
 
+## GST filing exports and Tally
+
+Analytics → **GST Filing** downloads GSTR-1, a GSTR-3B worksheet and (from an
+invoice's detail page) GST INV-01 e-invoice JSON. Reports → Exports downloads
+Tally masters and sales vouchers as complete Tally import envelopes. These are
+review/upload files, **not** submissions to the GST portal or Tally; see
+[docs/GST_AND_TALLY.md](./docs/GST_AND_TALLY.md) for the required
+`COMPANY_GSTIN` / ledger-name settings and the known gaps (ITC, cess, reverse
+charge and e-waybills are not derived by this ERP).
+
 ## Stock and billing behavior
 
 - Opening balances, accepted GRNs, manual adjustments, jobwork, production, dispatch and applicable returns create stock movements. Company stock and customer material lots are tracked separately.

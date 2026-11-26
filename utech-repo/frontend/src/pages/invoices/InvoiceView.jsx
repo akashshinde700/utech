@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { FileDown, ListPlus, Loader2, Pencil, ReceiptText, Wallet } from 'lucide-react';
+import { FileDown, FileJson2, ListPlus, Loader2, Pencil, ReceiptText, Wallet } from 'lucide-react';
 import api from '../../lib/api';
 import PageHeader from '../../components/ui/PageHeader';
 import Badge from '../../components/ui/Badge';
@@ -11,6 +11,7 @@ import { styles } from '../../lib/formStyles';
 import { positiveNumber, required, validateAll } from '../../lib/validation';
 import { inr, date, todayLocal } from '../../lib/format';
 import { amountInWordsINR } from '../../lib/numberToWords';
+import { downloadFile } from '../../lib/download';
 import toast from 'react-hot-toast';
 
 export default function InvoiceView() {
@@ -20,6 +21,7 @@ export default function InvoiceView() {
   const [payErrors, setPayErrors] = useState({});
   const [paySaving, setPaySaving] = useState(false);
   const [pdfBusy, setPdfBusy] = useState(false);
+  const [eInvoiceBusy, setEInvoiceBusy] = useState(false);
 
   async function load() { const r = await api.get(`/invoices/${id}`); setInv(r.data); }
   useEffect(() => { load(); }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -88,6 +90,23 @@ export default function InvoiceView() {
     }
   }
 
+  async function downloadEinvoice() {
+    if (eInvoiceBusy) return;
+    setEInvoiceBusy(true);
+    try {
+      const result = await downloadFile(`/invoices/${id}/e-invoice.json`, `e-invoice-${inv.number}.json`);
+      if (result?.warnings?.length) {
+        toast(`${result.warnings.length} review note(s) — check before generating an IRN`, { icon: '⚠️', duration: 8000 });
+      } else {
+        toast.success('e-invoice JSON downloaded');
+      }
+    } catch {
+      // the shared api interceptor already toasted the server message
+    } finally {
+      setEInvoiceBusy(false);
+    }
+  }
+
   return (
     <div>
       <PageHeader
@@ -98,6 +117,9 @@ export default function InvoiceView() {
             <button className="btn-secondary" onClick={downloadPdf} disabled={pdfBusy}>
               {pdfBusy ? <Loader2 className="w-4 h-4 animate-spin" /> : <FileDown className="w-4 h-4" />} PDF
             </button>
+            {inv.status !== 'CANCELLED' && <button className="btn-secondary" onClick={downloadEinvoice} disabled={eInvoiceBusy} title="GST INV-01 JSON for IRN generation">
+              {eInvoiceBusy ? <Loader2 className="w-4 h-4 animate-spin" /> : <FileJson2 className="w-4 h-4" />} e-invoice JSON
+            </button>}
             {inv.status !== 'CANCELLED' && Number(inv.amountPaid) === 0 && inv.status !== 'PAID' && <Link to={`/invoices/${id}/edit`} className="btn-secondary"><Pencil className="w-4 h-4" /> Edit</Link>}
             {inv.status !== 'CANCELLED' && balance > 0 && <button className="btn-primary" onClick={() => { setPayErrors({}); setPay({ date: todayLocal(), amount: '', mode: 'BANK', reference: '', notes: '' }); }}><Wallet className="w-4 h-4" /> Record payment</button>}
           </div>

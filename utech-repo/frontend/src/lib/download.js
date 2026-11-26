@@ -20,10 +20,22 @@ export async function downloadFile(endpoint, filename) {
   // Capped exports say so in X-Export-* headers (see report.controller.js);
   // surface that to callers so a partial workbook is never presented as a
   // complete one.
+  // GST exports put review notes (missing HSN, ITC to verify) in a header so
+  // the downloaded JSON itself stays valid for the GST portal.
+  let warnings = [];
+  const warningHeader = headers?.['x-gst-warnings'];
+  if (warningHeader) {
+    try {
+      warnings = decodeURIComponent(warningHeader).split(' | ').filter(Boolean);
+    } catch {
+      warnings = [warningHeader];
+    }
+  }
   return {
     truncated: headers?.['x-export-truncated'] === 'true',
     rows: headers?.['x-export-rows'] != null ? Number(headers['x-export-rows']) : null,
     rowLimit: headers?.['x-export-row-limit'] != null ? Number(headers['x-export-row-limit']) : null,
+    warnings,
   };
 }
 

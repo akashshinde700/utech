@@ -61,7 +61,7 @@ async function invoices(req, res) {
     Balance: Number(r.total) - Number(r.amountPaid),
   }));
 
-  audit(req, 'export', 'Invoice', null, { count: rows.length, truncated });
+  await audit(req, 'export', 'Invoice', null, { count: rows.length, truncated });
   await send(res, data, 'Invoices', 'invoices', { truncated });
 }
 
@@ -81,7 +81,7 @@ async function jobcards(req, res) {
     Rejected: Number(r.qtyRejected),
     Status: r.status,
   }));
-  audit(req, 'export', 'Jobcard', null, { count: rows.length, truncated });
+  await audit(req, 'export', 'Jobcard', null, { count: rows.length, truncated });
   await send(res, data, 'Jobcards', 'jobcards', { truncated });
 }
 
@@ -104,7 +104,7 @@ async function items(req, res) {
     'Current Stock': Number(r.currentStock),
     'Min Stock': Number(r.minStock),
   }));
-  audit(req, 'export', 'Item', null, { count: rows.length, truncated });
+  await audit(req, 'export', 'Item', null, { count: rows.length, truncated });
   await send(res, data, 'Items', 'items', { truncated });
 }
 
@@ -128,7 +128,7 @@ async function expenses(req, res) {
     Mode: r.paymentMode,
     Reference: r.reference || '',
   }));
-  audit(req, 'export', 'Expense', null, { count: rows.length, truncated });
+  await audit(req, 'export', 'Expense', null, { count: rows.length, truncated });
   await send(res, data, 'Expenses', 'expenses', { truncated });
 }
 
@@ -156,7 +156,7 @@ async function partyLedger(req, res) {
       Notes: e.notes || '',
     };
   });
-  audit(req, 'export', 'PartyLedger', party.id, { count: data.length, truncated });
+  await audit(req, 'export', 'PartyLedger', party.id, { count: data.length, truncated });
   await send(res, data, 'Ledger', `${party.code}-ledger`, { truncated });
 }
 
@@ -181,7 +181,7 @@ async function customerStock(req, res) {
     Location: r.location || '',
     Status: r.status,
   }));
-  audit(req, 'export', 'CustomerMaterialLot', null, { count: rows.length, truncated });
+  await audit(req, 'export', 'CustomerMaterialLot', null, { count: rows.length, truncated });
   await send(res, data, 'Customer Stock', 'customer-stock', { truncated });
 }
 
@@ -216,7 +216,7 @@ async function vendorStock(req, res) {
       Status: l.challan.status,
     }))
     .filter((r) => r.Outstanding > 0);
-  audit(req, 'export', 'JobworkChallan', null, { count: data.length, truncated });
+  await audit(req, 'export', 'JobworkChallan', null, { count: data.length, truncated });
   await send(res, data, 'Vendor Stock', 'vendor-stock', { truncated });
 }
 
@@ -243,7 +243,7 @@ async function stockLedgerReport(req, res) {
     Balance: Number(r.balance),
     Notes: r.notes || '',
   }));
-  audit(req, 'export', 'StockLedger', null, { count: rows.length, truncated });
+  await audit(req, 'export', 'StockLedger', null, { count: rows.length, truncated });
   await send(res, data, 'Stock Ledger', 'stock-ledger', { truncated });
 }
 

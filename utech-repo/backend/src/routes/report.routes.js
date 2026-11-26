@@ -3,6 +3,7 @@ const router = require('express').Router();
 const { requireAuth, requirePermission } = require('../middleware/auth');
 const ah = require('../utils/asyncHandler');
 const ctrl = require('../controllers/report.controller');
+const gst = require('../controllers/gst.controller');
 
 router.use(requireAuth);
 
@@ -14,5 +15,9 @@ router.get('/party-ledger/:partyId.xlsx', requirePermission('report.read'), ah(c
 router.get('/customer-stock.xlsx', requirePermission('report.read'), ah(ctrl.customerStock));
 router.get('/vendor-stock.xlsx', requirePermission('report.read'), ah(ctrl.vendorStock));
 router.get('/stock-ledger.xlsx', requirePermission('report.read'), ah(ctrl.stockLedgerReport));
+
+// GST filing files. These are downloads for review/upload, never submissions.
+router.get('/gstr-1.json', requirePermission('report.read'), ah(gst.gstr1));
+router.get('/gstr-3b.json', requirePermission('report.read'), ah(gst.gstr3b));
 
 module.exports = router;

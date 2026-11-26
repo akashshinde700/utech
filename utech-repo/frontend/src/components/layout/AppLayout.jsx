@@ -139,6 +139,7 @@ const NAV_SECTIONS = [
     icon: BarChart3,
     items: [
       { to: '/reports', label: 'Reports', icon: FileSpreadsheet, perm: 'report.read' },
+      { to: '/gst-returns', label: 'GST Filing', icon: FileSpreadsheet, perm: 'report.read' },
       { to: '/analytics/sales', label: 'Sales Analytics', icon: BarChart3 },
       { to: '/analytics/production', label: 'Production Analytics', icon: BarChart3 },
       { to: '/analytics/inventory', label: 'Inventory Analytics', icon: BarChart3 },
