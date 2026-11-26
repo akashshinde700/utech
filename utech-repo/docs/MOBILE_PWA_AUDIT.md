@@ -58,6 +58,14 @@ idempotent) — the user is told to reconnect and retry.
 
 ## Test results
 
+> **Historical snapshot — superseded.** The two "NOT TESTED" rows below were
+> accurate for the sandbox at the time of that pass, but real-browser viewports
+> and the full E2E suite have since been run successfully. See the sections
+> "Browser verification (28 Oct 2026, Windows + Chrome 141)" and especially
+> "Unified desktop / mobile / tablet PWA pass — 2026-11-26" below for current
+> results (61 passed / 2 intentionally skipped). Only a physical-device
+> install remains unverified.
+
 | Check | Result |
 |---|---|
 | Frontend unit/component tests | **PASS** — 19 files, 187 tests (baseline: 178 pass + 1 file failing only because backend deps were not installed) |
@@ -65,7 +73,7 @@ idempotent) — the user is told to reconnect and retry.
 | `npm run lint` (frontend) | **PASS** |
 | `npm run build` | **PASS** (pre-existing >500kB `charts`/`page-assignments` chunk warnings unchanged) |
 | Manifest / icons / SW served by dev server | **PASS** (HTTP 200, valid JSON, violet theme) |
-| Real-browser mobile viewports (320→1366, drawer, cards, install, offline) | **NOT TESTED in this sandbox** — Chromium's system libraries (`libnspr4`/`libnss3`) are unavailable and browser downloads are blocked. Run `npm run test:e2e` (executes `e2e/mobile-viewports.spec.js` on the disposable demo stack) on a workstation/CI with Chromium. |
+| Real-browser mobile viewports (320→1366, drawer, cards, install, offline) | **NOT TESTED in this sandbox** — superseded by the browser verification sections below. |
 | Installed PWA on real Android Chrome / iOS Safari | **NOT TESTED** — no physical device available. Verify: install prompt (Android) / Share → Add to Home Screen (iOS), standalone launch, deep-link refresh, update toast after a redeploy. |
 
 ## Deployment / rollback
