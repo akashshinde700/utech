@@ -131,9 +131,17 @@ const createDispatchSchema = z.object({
   lines: z.array(dispatchLineSchema).min(1),
 });
 
+// Status transitions arrive in the URL. Validate them as strictly as a body
+// field; the handler still enforces the DRAFT → DISPATCHED → DELIVERED
+// transition rules, this only guarantees a real enum value reaches it.
+const dispatchStatusParamsSchema = z.object({
+  id: z.coerce.number().int().positive(),
+  status: z.string().transform((s) => s.toUpperCase()).pipe(z.enum(['DISPATCHED', 'DELIVERED', 'CANCELLED'])),
+});
+
 module.exports = {
   createJobcardSchema, updateJobcardSchema, revertSchema,
   progressSchema, noteSchema,
   createJobworkSchema, receiveJobworkSchema,
-  createDispatchSchema,
+  createDispatchSchema, dispatchStatusParamsSchema,
 };

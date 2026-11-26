@@ -205,7 +205,9 @@ async function vendorStock(req, res) {
     .map((l) => ({
       Vendor: l.challan?.party?.name || '',
       Challan: l.challan?.number || '',
-      Date: dayjs(l.challan?.date).format('DD-MM-YYYY'),
+      // A missing challan date must stay blank. dayjs(undefined) silently
+      // returns "now", which printed today's date on an unrelated row.
+      Date: l.challan?.date ? dayjs(l.challan.date).format('DD-MM-YYYY') : '',
       Owner: l.challan?.materialOwnerType || '',
       'Customer Lot': l.challan?.customerMaterialLot ? l.challan.customerMaterialLot.inwardNumber : '',
       Material: l.item ? l.item.name : (l.description || ''),

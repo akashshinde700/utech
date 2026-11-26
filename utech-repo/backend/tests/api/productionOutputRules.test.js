@@ -127,3 +127,30 @@ describe('QC-02 / MFG-04 — what a project needs before it can close', () => {
     expect(res.body.status).toBe('COMPLETED');
   });
 });
+
+describe('production completion payload contract', () => {
+  async function startedBatch() {
+    const created = await auth(request(app).post('/api/production/batches')).send({
+      date: '2026-10-27', shiftId: shift.id, itemId: item.id, qtyPlanned: 10,
+    });
+    expect(created.status, JSON.stringify(created.body)).toBe(201);
+    expect((await auth(request(app).post(`/api/production/batches/${created.body.id}/start`))).status).toBe(200);
+    return created.body.id;
+  }
+
+  it('refuses a zero/zero completion that would close a batch with no output', async () => {
+    const id = await startedBatch();
+    const res = await auth(request(app).post(`/api/production/batches/${id}/complete`)).send({ qtyProduced: 0, qtyRejected: 0 });
+    expect(res.status).toBe(400);
+    const after = await db.productionBatch.findUnique({ where: { id } });
+    expect(after.status).toBe('IN_PROGRESS');
+  });
+
+  it('refuses quantities with more precision than the stock ledger', async () => {
+    const id = await startedBatch();
+    const res = await auth(request(app).post(`/api/production/batches/${id}/complete`)).send({ qtyProduced: 1.23456 });
+    expect(res.status).toBe(400);
+    const after = await db.productionBatch.findUnique({ where: { id } });
+    expect(after.status).toBe('IN_PROGRESS');
+  });
+});

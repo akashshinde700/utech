@@ -104,7 +104,7 @@ async function create(req, res) {
     },
     include: INCLUDE,
   });
-  audit(req, 'create', 'PurchaseOrder', po.id, { number, total: totals.total });
+  await audit(req, 'create', 'PurchaseOrder', po.id, { number, total: totals.total });
   res.status(201).json(po);
 }
 
@@ -132,7 +132,7 @@ async function update(req, res) {
       include: INCLUDE,
     });
   });
-  audit(req, 'update', 'PurchaseOrder', id);
+  await audit(req, 'update', 'PurchaseOrder', id);
   res.json(po);
 }
 
@@ -163,7 +163,7 @@ async function approve(req, res) {
     },
     include: INCLUDE,
   });
-  audit(req, 'approve', 'PurchaseOrder', id);
+  await audit(req, 'approve', 'PurchaseOrder', id);
   res.json(po);
 }
 
@@ -178,7 +178,7 @@ async function reject(req, res) {
     data: { status: 'REJECTED', rejectionReason: req.body.reason || null },
     include: INCLUDE,
   });
-  audit(req, 'reject', 'PurchaseOrder', id, { reason: req.body.reason });
+  await audit(req, 'reject', 'PurchaseOrder', id, { reason: req.body.reason });
   res.json(po);
 }
 
@@ -192,8 +192,8 @@ async function cancel(req, res) {
     throw new HttpError(400, 'Cannot cancel: goods have already been received against this purchase order');
   }
   await prisma.purchaseOrder.update({ where: { id }, data: { status: 'CANCELLED' } });
-  audit(req, 'cancel', 'PurchaseOrder', id, { reason: req.body.reason || null });
+  await audit(req, 'cancel', 'PurchaseOrder', id, { reason: req.body.reason || null });
   res.json({ ok: true });
 }
 
-module.exports = { list, get, create, update, approve, reject, cancel };
+module.exports = { list, get, create, update, approve, reject, cancel, buildLines, calcTotals, INCLUDE };

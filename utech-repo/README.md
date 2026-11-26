@@ -113,6 +113,27 @@ review/upload files, **not** submissions to the GST portal or Tally; see
 `COMPANY_GSTIN` / ledger-name settings and the known gaps (ITC, cess, reverse
 charge and e-waybills are not derived by this ERP).
 
+## ERPNext-inspired planning
+
+Company Inventory → **Production Plan** explodes open jobcard/back-order demand
+through BOMs into a read-only raw-material shortage list. Purchase Orders →
+**Reorder Suggestions** turns low-stock items into one draft PO using the last
+accepted GRN's vendor and rate. Analytics → **Receivables Ageing** buckets open
+invoice balances by days past the due date. The plans never reserve stock or
+skip approval; see [docs/ERPNEXT_INSPIRED_PLANNING.md](./docs/ERPNEXT_INSPIRED_PLANNING.md).
+
+## Skills-based inventory and GST improvements
+
+Company Inventory → **Inventory ABC / EOQ** classifies items by consumption
+value and demand variability from the existing stock ledger, and shows reorder
+points, safety stock and economic order quantities with stated assumptions.
+**Reorder Suggestions** now uses observed daily usage and PO→GRN lead time when
+that history exists. Party GSTIN lookup warns on a wrong check digit, and GST
+downloads carry pre-filing review warnings (tax head vs place of supply, minus
+lines, HSN rule, etc.). These are advisory: no stock is booked and nothing is
+filed automatically. See [docs/SKILLS_BASED_IMPROVEMENTS.md](./docs/SKILLS_BASED_IMPROVEMENTS.md)
+and the [research + plan](./docs/SKILLS_BASED_IMPROVEMENT_PLAN.md).
+
 ## Stock and billing behavior
 
 - Opening balances, accepted GRNs, manual adjustments, jobwork, production, dispatch and applicable returns create stock movements. Company stock and customer material lots are tracked separately.

@@ -87,7 +87,7 @@ async function create(req, res) {
     },
     include: INCLUDE,
   });
-  audit(req, 'create', 'QualityCheck', qc.id, { number, refType: rest.refType, refId: rest.refId });
+  await audit(req, 'create', 'QualityCheck', qc.id, { number, refType: rest.refType, refId: rest.refId });
   res.status(201).json(qc);
 }
 
@@ -114,14 +114,14 @@ async function update(req, res) {
       include: INCLUDE,
     });
   });
-  audit(req, 'update', 'QualityCheck', id);
+  await audit(req, 'update', 'QualityCheck', id);
   res.json(qc);
 }
 
 async function remove(req, res) {
   const id = parseInt(req.params.id, 10);
   await prisma.qualityCheck.delete({ where: { id } });
-  audit(req, 'delete', 'QualityCheck', id);
+  await audit(req, 'delete', 'QualityCheck', id);
   res.json({ ok: true });
 }
 

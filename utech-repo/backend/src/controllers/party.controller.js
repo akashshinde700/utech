@@ -4,7 +4,7 @@ const HttpError = require('../utils/httpError');
 const { parseListQuery, paginated } = require('../utils/pagination');
 const { nextCode } = require('../utils/numbering');
 const { audit } = require('../utils/audit');
-const { deriveFromGstin } = require('../utils/gstin');
+const { deriveFromGstin, gstinHealth } = require('../utils/gstin');
 const { partyTypesFor, assertPartyType } = require('../utils/typedAccess');
 
 // Fill stateCode / state / pan from the GSTIN when they weren't supplied.
@@ -108,7 +108,16 @@ async function ifscLookup(req, res) {
 async function gstinLookup(req, res) {
   const d = deriveFromGstin(req.params.gstin);
   if (!d.stateCode) throw new HttpError(400, 'Invalid GSTIN');
-  res.json(d);
+  // Checksum is advisory: a wrong digit almost always means a typo, but a
+  // correct one says nothing about whether the registration exists. The UI
+  // warns and still lets the user continue to the portal lookup.
+  const health = gstinHealth(req.params.gstin);
+  res.json({
+    ...d,
+    shapeValid: health.shapeValid,
+    checksumValid: health.checksumValid,
+    expectedCheckDigit: health.expectedCheckDigit,
+  });
 }
 
 async function remove(req, res) {

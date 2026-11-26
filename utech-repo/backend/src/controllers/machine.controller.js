@@ -32,7 +32,7 @@ async function create(req, res) {
     if (req.body[key] !== undefined) data[key] = req.body[key];
   }
   const m = await prisma.machine.create({ data });
-  audit(req, 'create', 'Machine', m.id, { code: m.code, name: m.name });
+  await audit(req, 'create', 'Machine', m.id, { code: m.code, name: m.name });
   res.status(201).json(m);
 }
 
@@ -44,14 +44,14 @@ async function update(req, res) {
     if (req.body[key] !== undefined) data[key] = req.body[key];
   }
   const m = await prisma.machine.update({ where: { id }, data });
-  audit(req, 'update', 'Machine', id, { code: m.code, name: m.name });
+  await audit(req, 'update', 'Machine', id, { code: m.code, name: m.name });
   res.json(m);
 }
 
 async function remove(req, res) {
   const id = parseInt(req.params.id, 10);
   await prisma.machine.update({ where: { id }, data: { status: 'RETIRED' } });
-  audit(req, 'retire', 'Machine', id);
+  await audit(req, 'retire', 'Machine', id);
   res.json({ ok: true });
 }
 

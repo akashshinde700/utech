@@ -2,6 +2,7 @@
 const prisma = require('../config/prisma');
 const dayjs = require('dayjs');
 const { getLowStockItems } = require('../services/stockService');
+const { buildInventoryAbc } = require('../services/inventoryAbc');
 
 async function summary(_req, res) {
   const since30 = dayjs().subtract(30, 'day').toDate();
@@ -170,4 +171,9 @@ async function salesAnalytics(_req, res) {
   });
 }
 
-module.exports = { summary, salesAnalytics };
+// read-only ABC-XYZ / EOQ analysis from the existing stock ledger
+async function inventoryAbc(_req, res) {
+  res.json(await buildInventoryAbc(prisma));
+}
+
+module.exports = { summary, salesAnalytics, inventoryAbc };

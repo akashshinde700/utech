@@ -25,6 +25,23 @@ export function deriveFromGstin(gstin) {
   return { stateCode, state: GST_STATE_BY_CODE[stateCode] || '', pan: g.slice(2, 12) };
 }
 
+// Advisory Mod-36 check digit. Mirrors backend/src/utils/gstin.js; used only to
+// warn about a likely typo, never to refuse a GSTIN (a correct digit says
+// nothing about whether the registration actually exists).
+const CHECKSUM_ALPHABET = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+
+export function gstinChecksumValid(raw) {
+  const g = String(raw || '').trim().toUpperCase();
+  if (!GSTIN_RE.test(g)) return false;
+  let sum = 0;
+  for (let i = 0; i < 14; i += 1) {
+    const value = CHECKSUM_ALPHABET.indexOf(g[i]);
+    const product = value * (i % 2 === 0 ? 1 : 2);
+    sum += Math.floor(product / 36) + (product % 36);
+  }
+  return CHECKSUM_ALPHABET[(36 - (sum % 36)) % 36] === g[14];
+}
+
 // A short nickname suggestion from a party name: first word (or first two if the
 // first is very short), cleaned up. e.g. "Sheetal Dies & Tools Pvt Ltd" -> "Sheetal".
 export function suggestNickName(name) {

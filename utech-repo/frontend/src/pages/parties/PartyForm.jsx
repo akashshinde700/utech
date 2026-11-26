@@ -7,7 +7,7 @@ import FormField from '../../components/ui/FormField';
 import FormSection from '../../components/ui/FormSection';
 import { styles } from '../../lib/formStyles';
 import { email, gstin, normalizePhone, phone10, pincode, required, validateAll } from '../../lib/validation';
-import { deriveFromGstin, suggestNickName } from '../../lib/gstin';
+import { deriveFromGstin, gstinChecksumValid, suggestNickName } from '../../lib/gstin';
 import toast from 'react-hot-toast';
 import { useAuth } from '../../store/auth';
 import { writablePartyTypes } from '../../lib/permissions';
@@ -70,6 +70,7 @@ export default function PartyForm() {
   const [ledgerBusy, setLedgerBusy] = useState(false);
   const [errors, setErrors] = useState({});
   const [ifscBusy, setIfscBusy] = useState(false);
+  const [gstinNote, setGstinNote] = useState('');
 
   useEffect(() => {
     if (id) api.get(`/parties/${id}`).then((r) => setForm({ ...empty, ...r.data }));
@@ -92,7 +93,12 @@ export default function PartyForm() {
   function onGstinBlur() {
     blur('gstin');
     const d = deriveFromGstin(form.gstin);
-    if (!d.stateCode) return;
+    if (!d.stateCode) { setGstinNote(''); return; }
+    // Advisory only: a bad check digit usually means a typo, but we never
+    // block saving — the GST portal is the authority on registration.
+    setGstinNote(gstinChecksumValid(form.gstin)
+      ? ''
+      : 'Check digit does not match — please verify the GSTIN before filing.');
     setForm((f) => ({
       ...f,
       stateCode: d.stateCode,
@@ -262,7 +268,12 @@ export default function PartyForm() {
                 aria-invalid={!!errors.email}
               />
             </FormField>
-            <FormField id="party-gstin" label="GSTIN" hint="Fills PAN + state code automatically" error={errors.gstin}>
+            <FormField
+              id="party-gstin"
+              label="GSTIN"
+              hint={gstinNote || 'Fills PAN + state code automatically'}
+              error={errors.gstin}
+            >
               <input
                 id="party-gstin"
                 className={`${styles.input} uppercase ${errors.gstin ? styles.inputError : ''}`}

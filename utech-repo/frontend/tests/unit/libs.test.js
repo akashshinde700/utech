@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { quantity } from '../../src/lib/format';
+import { gstinChecksumValid } from '../../src/lib/gstin';
 import { hasPermission, allowedKinds, writablePartyTypes } from '../../src/lib/permissions';
 import {
   required, email, phone10, normalizePhone, gstin, pincode,
@@ -173,5 +174,15 @@ describe('inventory quantity formatting', () => {
     expect(quantity(0.001)).toBe('0.001');
     expect(quantity(12.345)).toBe('12.345');
     expect(quantity(10)).toBe('10');
+  });
+});
+
+
+describe('gstinChecksumValid', () => {
+  it('matches the backend advisory check digit', () => {
+    expect(gstinChecksumValid('24AAACC4175D1Z4')).toBe(true);
+    expect(gstinChecksumValid('27AAPFU0939F1ZV')).toBe(true);
+    expect(gstinChecksumValid('27AAPFU0939F1Z5')).toBe(false);
+    expect(gstinChecksumValid('not-a-gstin')).toBe(false);
   });
 });

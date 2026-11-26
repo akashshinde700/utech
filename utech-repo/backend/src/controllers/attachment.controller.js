@@ -173,7 +173,7 @@ async function uploadFiles(req, res) {
       })
     )
   );
-  audit(req, 'upload', `Attachment:${refType}`, recordRefId, { count: created.length });
+  await audit(req, 'upload', `Attachment:${refType}`, recordRefId, { count: created.length });
   res.status(201).json(created);
 }
 
@@ -243,7 +243,7 @@ async function deleteOne(req, res) {
     await tx.attachment.delete({ where: { id } });
   }, { isolationLevel: 'ReadCommitted' });
   try { fs.unlinkSync(path.join(baseDir, a.storedName)); } catch (_) { /* file may already be gone */ }
-  audit(req, 'delete', `Attachment:${a.refType}`, a.refId, { filename: a.filename });
+  await audit(req, 'delete', `Attachment:${a.refType}`, a.refId, { filename: a.filename });
   res.json({ ok: true });
 }
 

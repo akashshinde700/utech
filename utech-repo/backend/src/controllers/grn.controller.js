@@ -209,7 +209,7 @@ async function create(req, res) {
     return { grn: created, vwo: updatedVwo };
   }, { isolationLevel: 'ReadCommitted' });
 
-  audit(req, 'create', 'GRN', result.grn.id, {
+  await audit(req, 'create', 'GRN', result.grn.id, {
     number, poId: result.grn.poId, vendorWorkOrderId: result.grn.vendorWorkOrderId,
   });
   if (result.vwo) await vendorWorkOrderService.notifyReturn(req, result.vwo, result.grn);
@@ -227,7 +227,7 @@ async function update(req, res) {
   const grn = await prisma.gRN.update({
     where: { id }, data: rest, include: INCLUDE,
   });
-  audit(req, 'update', 'GRN', id);
+  await audit(req, 'update', 'GRN', id);
   res.json(grn);
 }
 
@@ -332,7 +332,7 @@ async function cancel(req, res) {
     return { grn: updated, vwo, forcedNegative: force && shortfalls.length > 0, shortfalls };
   }, { isolationLevel: 'ReadCommitted' });
 
-  audit(req, 'cancel', 'GRN', id, {
+  await audit(req, 'cancel', 'GRN', id, {
     reason,
     forcedNegative: result.forcedNegative,
     ...(result.forcedNegative ? { shortfalls: result.shortfalls } : {}),

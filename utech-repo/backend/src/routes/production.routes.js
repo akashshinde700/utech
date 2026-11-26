@@ -4,12 +4,16 @@ const { requireAuth, requirePermission } = require('../middleware/auth');
 const validate = require('../middleware/validate');
 const ah = require('../utils/asyncHandler');
 const ctrl = require('../controllers/production.controller');
+const plan = require('../controllers/productionPlan.controller');
 const {
   completeBatchSchema, createBatchSchema, updateBatchSchema,
   updateMaterialConsumptionSchema, shiftSchema, updateShiftSchema,
 } = require('../validators/production.schema');
 
 router.use(requireAuth);
+
+// Read-only production planning (ERPNext-style demand → BOM explosion)
+router.get('/plan', requirePermission('jobcard.read'), ah(plan.get));
 
 // Shift management
 router.get('/shifts', requirePermission('jobcard.read'), ah(ctrl.listShifts));
