@@ -385,16 +385,16 @@ async function main(prisma = defaultPrisma) {
   console.log('Seeding sample parties...');
 
   const sampleParties = [
-    { code: 'P-0001', name: 'Sample Customer Pvt Ltd', type: 'CUSTOMER', gstin: '27AAPFU0939F1Z5', city: 'Pune', state: 'Maharashtra', country: 'India', phone: '9999999999' },
-    { code: 'P-0002', name: 'ABC Engineering', type: 'CUSTOMER', gstin: '27AAZPK1234B1ZP', city: 'Mumbai', state: 'Maharashtra', country: 'India', phone: '8888888888' },
-    { code: 'P-0003', name: 'XYZ Traders', type: 'VENDOR', gstin: '27AAEPM1234F1ZL', city: 'Nagpur', state: 'Maharashtra', country: 'India', phone: '7777777777' },
-    { code: 'P-0004', name: 'Omega Supplies', type: 'VENDOR', gstin: '27AAECT1234M1ZV', city: 'Nashik', state: 'Maharashtra', country: 'India', phone: '6666666666' },
-    { code: 'P-0005', name: 'Nova Components', type: 'CUSTOMER', gstin: '27AABCN1234H1ZS', city: 'Aurangabad', state: 'Maharashtra', country: 'India', phone: '5555555555' },
-    { code: 'P-0006', name: 'Delta Manufacturing', type: 'BOTH', gstin: '27AABCD1234E1ZA', city: 'Nashik', state: 'Maharashtra', country: 'India', phone: '4444444444' },
-    { code: 'P-0007', name: 'Prime Logistics', type: 'VENDOR', gstin: '27AAAPL1234F1ZQ', city: 'Pune', state: 'Maharashtra', country: 'India', phone: '3333333333' },
-    { code: 'P-0008', name: 'Aquila Tech', type: 'CUSTOMER', gstin: '27AAATC1234G1ZM', city: 'Mumbai', state: 'Maharashtra', country: 'India', phone: '2222222222' },
-    { code: 'P-0009', name: 'Sigma Parts', type: 'VENDOR', gstin: '27AAASC1234K1ZN', city: 'Nashik', state: 'Maharashtra', country: 'India', phone: '1111111111' },
-    { code: 'P-0010', name: 'Vertex Projects', type: 'CUSTOMER', gstin: '27AABVT1234L1ZJ', city: 'Pune', state: 'Maharashtra', country: 'India', phone: '1234567890' },
+    { code: 'P-0001', name: 'Sample Customer Pvt Ltd', type: 'CUSTOMER', gstin: '27AAPFU0939F1Z5', city: 'Pune', state: 'Maharashtra', country: 'India', phone: '9999999999', email: 'accounts@samplecustomer.example', pincode: '411001' },
+    { code: 'P-0002', name: 'ABC Engineering', type: 'CUSTOMER', gstin: '27AAZPK1234B1ZP', city: 'Mumbai', state: 'Maharashtra', country: 'India', phone: '8888888888', email: 'purchase@abcengineering.example', pincode: '400001' },
+    { code: 'P-0003', name: 'XYZ Traders', type: 'VENDOR', gstin: '27AAEPM1234F1ZL', city: 'Nagpur', state: 'Maharashtra', country: 'India', phone: '7777777777', email: 'sales@xyztraders.example', pincode: '440001' },
+    { code: 'P-0004', name: 'Omega Supplies', type: 'VENDOR', gstin: '27AAECT1234M1ZV', city: 'Nashik', state: 'Maharashtra', country: 'India', phone: '6666666666', email: 'orders@omegasupplies.example', pincode: '422001' },
+    { code: 'P-0005', name: 'Nova Components', type: 'CUSTOMER', gstin: '27AABCN1234H1ZS', city: 'Aurangabad', state: 'Maharashtra', country: 'India', phone: '5555555555', email: 'billing@novacomponents.example', pincode: '431001' },
+    { code: 'P-0006', name: 'Delta Manufacturing', type: 'BOTH', gstin: '27AABCD1234E1ZA', city: 'Nashik', state: 'Maharashtra', country: 'India', phone: '4444444444', email: 'info@deltamanufacturing.example', pincode: '422001' },
+    { code: 'P-0007', name: 'Prime Logistics', type: 'VENDOR', gstin: '27AAAPL1234F1ZQ', city: 'Pune', state: 'Maharashtra', country: 'India', phone: '3333333333', email: 'ops@primelogistics.example', pincode: '411028' },
+    { code: 'P-0008', name: 'Aquila Tech', type: 'CUSTOMER', gstin: '27AAATC1234G1ZM', city: 'Mumbai', state: 'Maharashtra', country: 'India', phone: '2222222222', email: 'ap@aquilatech.example', pincode: '400070' },
+    { code: 'P-0009', name: 'Sigma Parts', type: 'VENDOR', gstin: '27AAASC1234K1ZN', city: 'Nashik', state: 'Maharashtra', country: 'India', phone: '1111111111', email: 'supply@sigmaparts.example', pincode: '422009' },
+    { code: 'P-0010', name: 'Vertex Projects', type: 'CUSTOMER', gstin: '27AABVT1234L1ZJ', city: 'Pune', state: 'Maharashtra', country: 'India', phone: '1234567890', email: 'finance@vertexprojects.example', pincode: '411045' },
   ];
 
   for (const party of sampleParties) {

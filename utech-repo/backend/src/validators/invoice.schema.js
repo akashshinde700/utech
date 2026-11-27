@@ -28,6 +28,9 @@ const baseInvoice = {
   // Only the authorized, approved quotation conversion may establish this link.
   quotationId: z.never({ error: 'Use quotation conversion to link an invoice' }).optional(),
   isIntraState: z.boolean().default(true),
+  // Tax payable by the recipient under section 9(3)/9(4) — printed on the
+  // invoice and reported as RegRev in the e-invoice JSON.
+  reverseCharge: z.boolean().default(false),
   discount: precision(z.number().nonnegative().max(maxMoney), 2).default(0),
   notes: z.string().optional().nullable(),
   termsText: z.string().optional().nullable(),

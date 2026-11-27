@@ -72,6 +72,7 @@ const ProjectsPage = lazyPage(() => import('./pages/project/ProjectsPage.jsx'));
 const ProjectView = lazyPage(() => import('./pages/project/ProjectView.jsx'));
 const ReportsPage = lazyPage(() => import('./pages/reports/ReportsPage.jsx'));
 const GstReturnsPage = lazyPage(() => import('./pages/gst/GstReturnsPage.jsx'));
+const EmailsPage = lazyPage(() => import('./pages/emails/EmailsPage.jsx'));
 const ReceivablesAgingPage = lazyPage(() => import('./pages/reports/ReceivablesAgingPage.jsx'));
 const ProductionPlanPage = lazyPage(() => import('./pages/production/ProductionPlanPage.jsx'));
 const SalesAnalytics = lazyPage(() => import('./pages/analytics/SalesAnalytics.jsx'));
@@ -293,6 +294,7 @@ export default function App() {
 
         <Route path="reports" element={<ReportsPage />} />
         <Route path="gst-returns" element={<GstReturnsPage />} />
+        <Route path="emails" element={<EmailsPage />} />
         <Route path="receivables-aging" element={<ReceivablesAgingPage />} />
 
         <Route path="analytics/sales" element={<SalesAnalytics />} />

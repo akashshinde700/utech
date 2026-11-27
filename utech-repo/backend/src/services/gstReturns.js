@@ -342,6 +342,9 @@ function buildGstr1({ companyGstin, companyStateCode, period, invoices = [], sal
 
   if (missingHsn) warnings.push(`${missingHsn} line(s) have no HSN code — fill Item → HSN before filing.`);
   warnings.push(...reviewGstRegister({ invoices, salesReturns, companyStateCode }));
+  if (invoices.some((i) => i.reverseCharge)) {
+    warnings.push('Some invoices are marked reverse charge — GSTR-1 puts outward RCM supplies in a separate table. Review those rows on the portal before filing.');
+  }
 
   return {
     gstin: companyGstin,
@@ -464,13 +467,16 @@ function buildEinvoice({ companyGstin, companyStateCode, company = {}, invoice }
     TotAmt: rs(dec(row._taxable).plus(row._tax.igst).plus(row._tax.cgst).plus(row._tax.sgst)),
   }));
   if (items.some((i) => !i.HsnCd)) warnings.push('At least one line has no HSN code — fill it before generating an IRN.');
+  if (invoice.reverseCharge) {
+    warnings.push('RegRev is Y — this supply is under reverse charge. Confirm it is actually notified under section 9(3)/9(4) and report it in the correct GSTR-1 table.');
+  }
 
   return {
     Version: '1.1',
     TranDtls: {
       TaxSch: 'GST',
       SupTyp: buyerGstin ? 'B2B' : 'B2C',
-      RegRev: 'N',
+      RegRev: invoice.reverseCharge ? 'Y' : 'N',
       EcmGstin: null,
       IgstOnIntra: 'N',
     },

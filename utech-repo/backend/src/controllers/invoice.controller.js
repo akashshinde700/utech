@@ -160,6 +160,17 @@ async function create(req, res) {
     return created;
   });
   await audit(req, 'create', 'Invoice', invoice.id, { number });
+  // Email the customer a copy of the issued invoice. Failure never blocks
+  // issuance — the mailer records it in the outbox instead.
+  if (party.email) {
+    const { sendEmail } = require('../services/mailer');
+    await sendEmail({
+      to: party.email,
+      subject: `Tax invoice ${number} from U-Tech Automation Industries`,
+      text: `Invoice ${number} dated ${new Date(rest.date).toLocaleDateString('en-IN')} for ${party.name} has been issued. Total: Rs ${Number(invoice.total).toFixed(2)}. Log in to the portal to view or download it.`,
+      meta: { type: 'INVOICE_ISSUED', refType: 'Invoice', refId: invoice.id },
+    });
+  }
   res.status(201).json(invoice);
 }
 

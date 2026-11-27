@@ -646,6 +646,8 @@ model Invoice {
   cgst       Decimal       @default(0.00) @db.Decimal(14, 2)
   sgst       Decimal       @default(0.00) @db.Decimal(14, 2)
   igst       Decimal       @default(0.00) @db.Decimal(14, 2)
+  // Supply notified under section 9(3)/9(4): the recipient pays this tax.
+  reverseCharge Boolean    @default(false)
   discount   Decimal       @default(0.00) @db.Decimal(14, 2)
   roundOff   Decimal       @default(0.00) @db.Decimal(8, 2)
   total      Decimal       @default(0.00) @db.Decimal(14, 2)
