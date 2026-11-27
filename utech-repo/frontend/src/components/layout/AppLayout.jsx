@@ -193,6 +193,18 @@ const RESTRICTED_NAV_SECTIONS = [
       { to: '/processes', label: 'Process Master', icon: Cog, perm: 'process.read' },
     ],
   },
+  // the assignment → vendor → PO → GRN hand-off now lives in the project
+  // engineer / department head workspace too, not only in the admin sidebar
+  {
+    id: 'vendor-chain',
+    label: 'Vendor Chain',
+    icon: Boxes,
+    items: [
+      { to: '/vendor-work-orders', label: 'Vendor Work Orders', icon: Boxes, perm: 'vendorWorkOrder.read' },
+      { to: '/purchase-orders', label: 'Purchase Orders', icon: ShoppingCart, perm: 'purchase.read' },
+      { to: '/grns', label: 'GRN (Stock In)', icon: PackageCheck, perm: 'grn.read' },
+    ],
+  },
 ];
 
 // Shown for the moment a lazily-loaded page is being fetched. Deliberately
@@ -315,6 +327,7 @@ export default function AppLayout() {
     'my-projects': true,
     masters: false,
     'task-management': false,
+    'vendor-chain': false,
     sales: false,
     'company-inventory': false,
     'customer-inventory': false,

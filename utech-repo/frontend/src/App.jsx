@@ -128,6 +128,9 @@ const RESTRICTED_ALLOWED_PATHS = [
   /^\/my-tasks$/,       // My Tasks (task.progress)
   /^\/tasks$/,          // Task Progress (task.create)
   /^\/processes$/,      // Process Master (process.read)
+  /^\/vendor-work-orders(?:\/.*)?$/, // vendor work orders + PO/GRN chain
+  /^\/purchase-orders(?:\/.*)?$/,
+  /^\/grns(?:\/.*)?$/,
 ];
 
 function Protected({ children }) {

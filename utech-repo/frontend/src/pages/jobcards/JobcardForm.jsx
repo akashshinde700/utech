@@ -366,6 +366,14 @@ export default function JobcardForm() {
         title={id ? 'Edit Project' : 'New Project'}
         subtitle={id ? 'Update the jobcard details, materials and drawings' : 'Raise a production jobcard with materials and drawing documents'}
       />
+      <div className="rounded-xl border border-blue-100 bg-blue-50/60 p-3 text-xs text-slate-700">
+        <span className="font-semibold text-blue-900">Quick fill order:</span>{' '}
+        1) party + engineer + ordered quantity → 2) project / assembly / drawing numbers and dates →{' '}
+        3) material rows (item, qty, UoM, notes) → 4) attach the Assembly / Subassembly / Subpart PDFs, or a per-line drawing → 5) Save.
+        <span className="mt-1 block text-slate-500">
+          Connections: the party flows to dispatch and invoice; material rows become the jobcard BOM and drive production consumption; PDFs are the documents later assigned to departments and vendors.
+        </span>
+      </div>
       {pdfViewer && (
         <PdfViewerModal
           attachmentId={pdfViewer.id}
@@ -418,7 +426,7 @@ export default function JobcardForm() {
                 allowClear
               />
             </FormField>
-            <FormField id="jc-qtyOrdered" label="Qty Ordered" required error={errors.qtyOrdered}>
+            <FormField id="jc-qtyOrdered" label="Qty Ordered" required error={errors.qtyOrdered} hint="Number of finished pieces the customer wants — must be positive.">
               <input
                 id="jc-qtyOrdered"
                 type="number"
@@ -431,13 +439,13 @@ export default function JobcardForm() {
                 onChange={(e) => setField('qtyOrdered', e.target.value)}
               />
             </FormField>
-            <FormField id="jc-projectNumber" label="Project Number">
+            <FormField id="jc-projectNumber" label="Project Number" hint="Your internal reference; it is copied onto material rows.">
               <input id="jc-projectNumber" className={styles.input} value={form.projectNumber} onChange={(e) => setField('projectNumber', e.target.value)} />
             </FormField>
             <FormField id="jc-assemblyNumber" label="Assembly Number">
               <input id="jc-assemblyNumber" className={styles.input} value={form.assemblyNumber} onChange={(e) => setField('assemblyNumber', e.target.value)} />
             </FormField>
-            <FormField id="jc-drawingNumber" label="Drawing Number">
+            <FormField id="jc-drawingNumber" label="Drawing Number" hint="The revision/drawing that production and quality will follow.">
               <input id="jc-drawingNumber" className={styles.input} value={form.drawingNumber} onChange={(e) => setField('drawingNumber', e.target.value)} />
             </FormField>
             <FormField id="jc-startDate" label="Start">

@@ -13,6 +13,7 @@ import VendorWorkOrderTrail from '../../components/vendorWorkOrders/VendorWorkOr
 import { hasPermission } from '../../lib/permissions';
 import { useAuth } from '../../store/auth';
 import { date as fmtDate, inr, VWO_STATUS_LABELS, isVwoOverdue } from '../../lib/format';
+import toast from 'react-hot-toast';
 
 export default function VendorWorkOrderView() {
   const { id } = useParams();
@@ -60,6 +61,20 @@ export default function VendorWorkOrderView() {
     (l) => Number(l.qtySent) - Number(l.qtyReceived) - Number(l.qtyRejected) > 0
   );
   const canReceive = canUpdate && !isDraft && v.status !== 'RECEIVED' && v.status !== 'SHORT_CLOSED' && v.status !== 'CANCELLED' && !v.po && outstandingAll;
+  const canRaisePo = canUpdate && hasPermission(user, 'purchase.create') && !v.po
+    && ['DRAFT', 'SENT', 'PARTIAL_RECEIVED'].includes(v.status);
+
+  async function raisePurchaseOrder() {
+    try {
+      const r = await api.post(`/vendor-work-orders/${id}/purchase-order`, {
+        notes: `Purchase order raised from vendor work order ${v.number}`,
+      });
+      toast.success(`Purchase order ${r.data.po.number} created`);
+      load();
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Could not raise the purchase order');
+    }
+  }
 
   return (
     <div>
@@ -71,6 +86,11 @@ export default function VendorWorkOrderView() {
             <Link to="/vendor-work-orders" className="btn-secondary"><ArrowLeft className="w-4 h-4" /> Back</Link>
             {isDraft && canUpdate && (
               <Link to={`/vendor-work-orders/${id}/edit`} className="btn-secondary"><Pencil className="w-4 h-4" /> Edit</Link>
+            )}
+            {canRaisePo && (
+              <button className="btn-secondary" onClick={raisePurchaseOrder} title="Creates a PO from the outstanding lines; the GRN then brings stock back.">
+                <ShoppingCart className="w-4 h-4" /> Raise Purchase Order
+              </button>
             )}
             {isDraft && canUpdate && (
               <button className="btn-primary" onClick={() => setShowSend(true)}><Send className="w-4 h-4" /> Send to Vendor</button>
