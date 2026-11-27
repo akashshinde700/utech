@@ -12,6 +12,8 @@ const MODULES = [
   'purchase', 'grn', 'quality', 'project', 'bom', 'expense',
   'attachment', 'report', 'customerMaterial', 'stock', 'department',
   'departmentSubcategory', 'assignment', 'vendorWorkOrder', 'task',
+  // external vendor portal: a vendor login sees only its own party documents
+  'vendorPortal',
 ];
 const ACTIONS = ['create', 'read', 'update', 'delete'];
 
@@ -111,6 +113,20 @@ async function main(prisma = defaultPrisma) {
   await prisma.rolePermission.deleteMany({ where: { roleId: operator.id } });
   await prisma.rolePermission.createMany({
     data: operatorPerms.map((p) => ({ roleId: operator.id, permissionId: p.id })),
+    skipDuplicates: true,
+  });
+
+  // External vendor logins: bound to one party, vendor-portal-only access.
+  const vendorRole = await prisma.role.upsert({
+    where: { name: 'VENDOR' },
+    update: { isSystem: true, code: 'VENDOR' },
+    create: { name: 'VENDOR', code: 'VENDOR', description: 'External vendor — vendor portal only', isSystem: true },
+  });
+  await prisma.rolePermission.deleteMany({ where: { roleId: vendorRole.id } });
+  await prisma.rolePermission.createMany({
+    data: allPerms
+      .filter((p) => p.module === 'vendorPortal' && ['read', 'update'].includes(p.action))
+      .map((p) => ({ roleId: vendorRole.id, permissionId: p.id })),
     skipDuplicates: true,
   });
 
@@ -399,6 +415,22 @@ async function main(prisma = defaultPrisma) {
 
   for (const party of sampleParties) {
     await prisma.party.upsert({ where: { code: party.code }, update: {}, create: party });
+  }
+
+  // Vendor-portal demo login bound to a vendor-type party (P-0003, seeded above).
+  const vendorDemoParty = await prisma.party.findUnique({ where: { code: 'P-0003' } });
+  if (vendorDemoParty) {
+    await prisma.user.upsert({
+      where: { email: 'vendor@utech.local' },
+      update: { roleId: vendorRole.id, partyId: vendorDemoParty.id, isActive: true },
+      create: {
+        email: 'vendor@utech.local',
+        name: `${vendorDemoParty.name} (Vendor)`,
+        passwordHash: await bcrypt.hash('Vendor@123', 10),
+        roleId: vendorRole.id,
+        partyId: vendorDemoParty.id,
+      },
+    });
   }
 
   console.log('Seeding sample items...');

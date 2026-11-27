@@ -62,6 +62,9 @@ function enforcedKeys() {
 //   vendorWorkOrder.delete   they move the record to CANCELLED and keep it, so
 //                            .update is the right gate and these two keys stay
 //                            reserved for a hard delete the API does not offer
+//
+//   vendorPortal.create      the vendor portal has no create action — vendors
+//   vendorPortal.delete      view, acknowledge (.update) and read only
 const KNOWN_DEAD_KEYS = [
   'assignment.delete',
   'attachment.create',
@@ -79,6 +82,10 @@ const KNOWN_DEAD_KEYS = [
   'stock.create',
   'stock.delete',
   'stock.update',
+  // the vendor portal has no create or hard-delete action — vendors view,
+  // acknowledge (.update) and read only
+  'vendorPortal.create',
+  'vendorPortal.delete',
   'vendorWorkOrder.delete',
 ];
 
@@ -99,7 +106,7 @@ describe('every permission key the UI can grant', () => {
   });
 
   it('keeps the decorative list from growing', () => {
-    expect(KNOWN_DEAD_KEYS).toHaveLength(17);
+    expect(KNOWN_DEAD_KEYS).toHaveLength(19);
     expect(seeded.size).toBeGreaterThan(100);
   });
 });

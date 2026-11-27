@@ -151,4 +151,15 @@ async function ledger(req, res) {
   res.json({ openingBalance: opening, entries: rows, closingBalance: balance });
 }
 
-module.exports = { list, get, create, update, remove, ledger, ifscLookup, gstinLookup };
+// Automated vendor scorecard for buyer-side decisions (vendor-portal parity
+// with the vendor's own view). Read-only — no manual scores, no blacklisting
+// here: a LOW risk band surfaces a flag to review, it does not block orders.
+async function scorecard(req, res) {
+  const id = parseInt(req.params.id, 10);
+  const party = await prisma.party.findUnique({ where: { id }, select: { id: true, name: true, code: true, type: true } });
+  if (!party) throw new HttpError(404, 'Party not found');
+  const card = await require('../services/vendorScorecard').buildScorecard(prisma, id);
+  res.json({ party, ...card });
+}
+
+module.exports = { list, get, create, update, remove, ledger, ifscLookup, gstinLookup, scorecard };

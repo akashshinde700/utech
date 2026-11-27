@@ -47,6 +47,8 @@ async function requireAuth(req, res, next) {
       scopeToDepartment: !!(user.role && user.role.scopeToDepartment),
       hierarchyLevel: user.role ? user.role.hierarchyLevel : null,
       permissions: effectivePermissions(user),
+      // vendor portal: the party this login acts for (null for staff logins)
+      partyId: user.partyId == null ? null : Number(user.partyId),
     };
     return next();
   } catch (e) {

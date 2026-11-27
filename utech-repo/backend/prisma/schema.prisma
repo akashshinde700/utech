@@ -36,6 +36,10 @@ model User {
   reportingTo   User?  @relation("UserReportsTo", fields: [reportingToId], references: [id])
   directReports User[] @relation("UserReportsTo")
 
+  // Vendor portal: the party this login acts for (external vendor users only).
+  partyId     Int?
+  portalParty Party? @relation("VendorPortalUsers", fields: [partyId], references: [id])
+
   headOfDepartments Department[] @relation("DepartmentHeadUser")
 
   assignmentsCreated   Assignment[] @relation("AssignmentAssignedBy")
@@ -250,6 +254,7 @@ model Party {
   backOrders           BackOrder[]           @relation("PartyBackOrders")
   customerMaterialLots CustomerMaterialLot[]
   vendorWorkOrders     VendorWorkOrder[]     @relation("PartyVendorWorkOrders")
+  portalUsers          User[]                @relation("VendorPortalUsers")
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -1077,6 +1082,8 @@ model PurchaseOrder {
   approvedById    Int?
   approvedAt      DateTime?
   rejectionReason String?
+  // set when the vendor acknowledges the order from the vendor portal
+  acknowledgedAt  DateTime?
   lines           PurchaseOrderLine[]
   grns            GRN[]
   purchaseReturns PurchaseReturn[]

@@ -8,6 +8,7 @@ import Pagination from '../../components/ui/Pagination';
 import Badge from '../../components/ui/Badge';
 import ConfirmDialog from '../../components/ui/ConfirmDialog';
 import Modal from '../../components/ui/Modal';
+import { downloadFile } from '../../lib/download';
 import { useAuth } from '../../store/auth';
 import { hasPermission } from '../../lib/permissions';
 import { date } from '../../lib/format';
@@ -48,6 +49,18 @@ function EwayBillModal({ challan, onClose }) {
               EWB number on record: <strong>{data.ewayBillNo}</strong>{data.ewayBillNoValid === false && ' — invalid, must be 12 digits'}
             </p>
           )}
+          <button
+            type="button"
+            className="btn-secondary !px-2 !py-1 text-xs"
+            onClick={async () => {
+              try {
+                await downloadFile(`/dispatch/${challan.id}/eway-bill.json`, `eway-bill-${challan.number}.json`);
+                toast.success('EWB JSON downloaded — review before uploading on the portal');
+              } catch { toast.error('Download failed'); }
+            }}
+          >
+            Download EWB JSON (bulk-upload shape)
+          </button>
           {data.warnings.length > 0 && (
             <ul className="list-disc space-y-1 pl-5 text-xs text-amber-900">
               {data.warnings.map((w) => <li key={w}>{w}</li>)}

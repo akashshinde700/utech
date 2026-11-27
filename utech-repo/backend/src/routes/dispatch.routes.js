@@ -11,6 +11,7 @@ router.use(requireAuth);
 router.get('/', requirePermission('dispatch.read'), ah(ctrl.list));
 router.get('/:id', requirePermission('dispatch.read'), ah(ctrl.get));
 router.get('/:id/eway-bill', requirePermission('dispatch.read'), ah(ctrl.ewayBill));
+router.get('/:id/eway-bill.json', requirePermission('dispatch.read'), ah(ctrl.ewayBillJson));
 router.post('/', requirePermission('dispatch.create'), validate(createDispatchSchema), ah(ctrl.create));
 router.post('/:id/status/:status', requirePermission('dispatch.update'), validate(dispatchStatusParamsSchema, 'params'), ah(ctrl.markStatus));
 

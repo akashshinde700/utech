@@ -169,6 +169,16 @@ const NAV_SECTIONS = [
 // operators and project engineers only ever see their own assigned projects — no other nav makes sense for them
 const RESTRICTED_NAV_SECTIONS = [
   {
+    id: 'vendor-portal',
+    label: 'Vendor Portal',
+    icon: Factory,
+    items: [
+      // external vendor logins (role VENDOR): their own POs, work orders and
+      // scorecard — perm-gated, so staff restricted roles never see it
+      { to: '/vendor-portal', label: 'Vendor Portal', icon: Factory, perm: 'vendorPortal.read' },
+    ],
+  },
+  {
     id: 'my-projects',
     label: 'My Projects',
     icon: ClipboardList,
