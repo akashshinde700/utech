@@ -5,6 +5,7 @@ const { audit } = require('../utils/audit');
 const { notifyUsers } = require('../utils/notify');
 const { lockJobcard } = require('../utils/transactionLocks');
 const { assertJobcardAccess } = require('../utils/jobcardAccess');
+const { parseListQuery, paginated } = require('../utils/pagination');
 
 const INCLUDE = {
   attachment: { select: { id: true, filename: true, category: true, refType: true, refId: true } },
@@ -47,6 +48,9 @@ async function notifyUser(userId, payload, db = prisma) {
 }
 
 async function list(req, res) {
+  // M15: the assignment list was unbounded — paginate it so a user with a
+  // long assignment history cannot pull the whole table in one request.
+  const { skip, take, page, pageSize } = parseListQuery(req.query, ['createdAt']);
   const where = {};
   if (req.query.status) where.status = req.query.status;
   if (req.query.attachmentId) where.attachmentId = parseInt(req.query.attachmentId, 10);
@@ -78,8 +82,13 @@ async function list(req, res) {
     where.OR = [{ assignedToId: req.user.id }, { assignedById: req.user.id }];
   }
 
-  const items = await prisma.assignment.findMany({ where, include: INCLUDE, orderBy: { createdAt: 'desc' } });
-  res.json(items);
+  const [items, total] = await Promise.all([
+    prisma.assignment.findMany({
+      where, skip, take, orderBy: { createdAt: 'desc' }, include: INCLUDE,
+    }),
+    prisma.assignment.count({ where }),
+  ]);
+  res.json(paginated(items, total, page, pageSize));
 }
 
 // candidates for the "Assigned User" dropdown: active users belonging to the

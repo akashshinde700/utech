@@ -55,6 +55,21 @@ async function create(req, res) {
       createdById: req.user ? req.user.id : null,
     },
   });
+  // H6: an expense against a party is a real money movement — write it to the
+  // party ledger (credit) so the party ledger report is not misleading.
+  if (e.partyId) {
+    await prisma.partyLedger.create({
+      data: {
+        partyId: e.partyId,
+        date: e.date,
+        refType: 'expense',
+        refId: e.id,
+        debit: 0,
+        credit: e.amount,
+        notes: `Expense ${e.number}`,
+      },
+    });
+  }
   await audit(req, 'create', 'Expense', e.id, { number, amount: req.body.amount });
   res.status(201).json(e);
 }
@@ -68,12 +83,30 @@ async function update(req, res) {
   }
   if (data.date !== undefined) data.date = parseDate(data.date, 'expense date');
   const e = await prisma.expense.update({ where: { id }, data });
+  // H6: keep the party ledger row in sync when the party or amount changes.
+  if (e.partyId) {
+    await prisma.partyLedger.deleteMany({ where: { refType: 'expense', refId: id } });
+    await prisma.partyLedger.create({
+      data: {
+        partyId: e.partyId,
+        date: e.date,
+        refType: 'expense',
+        refId: id,
+        debit: 0,
+        credit: e.amount,
+        notes: `Expense ${e.number}`,
+      },
+    });
+  }
   await audit(req, 'update', 'Expense', id);
   res.json(e);
 }
 
 async function remove(req, res) {
   const id = parseInt(req.params.id, 10);
+  // H6: removing an expense must remove its party ledger row too, else the
+  // ledger report keeps a phantom credit after the expense is gone.
+  await prisma.partyLedger.deleteMany({ where: { refType: 'expense', refId: id } });
   await prisma.expense.delete({ where: { id } });
   await audit(req, 'delete', 'Expense', id);
   res.json({ ok: true });

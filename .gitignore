@@ -35,3 +35,10 @@ db/*.db
 # --- demo video workspace + generated walkthrough (large binary artifacts) ---
 video-output/
 /*.mp4
+
+# Local render environment and research cache
+.venv/
+.cache/
+
+# Story-video output
+brag-output/

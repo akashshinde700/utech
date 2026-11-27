@@ -529,6 +529,9 @@ async function addNote(req, res) {
     data: { jobcardId: id, kind, body, authorId: req.user ? req.user.id : null },
     include: { author: { select: { id: true, name: true } } },
   });
+  // H7: notes are part of the jobcard history — record them in the audit log
+  // too, so the activity timeline and the audit trail stay consistent.
+  await audit(req, 'note', 'Jobcard', id, { kind, noteId: note.id });
   res.status(201).json(note);
 }
 
