@@ -7,6 +7,7 @@ import {
 } from 'lucide-react';
 import ConfirmDialog from '../../components/ui/ConfirmDialog';
 import api from '../../lib/api';
+import fetchAllPages from '../../lib/fetchAllPages';
 import PageHeader from '../../components/ui/PageHeader';
 import Badge from '../../components/ui/Badge';
 import PdfThumbnail from '../../components/pdf/PdfThumbnail';
@@ -186,8 +187,11 @@ export default function JobcardView() {
     const pdfIds = list.filter((a) => DOC_CATEGORIES.some((c) => c.key === a.category)).map((a) => a.id);
     if (!pdfIds.length) return;
     try {
+      // /assignments is paginated: read every page and keep the rows array.
+      // Page coverage is computed from this list, so a truncated read would
+      // report assigned pages as free.
       const results = await Promise.all(
-        pdfIds.map((aid) => api.get('/assignments', { params: { attachmentId: aid } }).then((r) => [aid, r.data]))
+        pdfIds.map((aid) => fetchAllPages(api, '/assignments', { attachmentId: aid }).then((rows) => [aid, rows]))
       );
       setAssignmentsByAttachment(Object.fromEntries(results));
     } catch {

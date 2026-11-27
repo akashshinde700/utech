@@ -81,7 +81,18 @@ for (const lot of lots) {
 const openReservations = reservations.filter((r) => r.released === 'OPEN');
 
 // 2. drawing assignments
-const assignments = rows(await get('/api/assignments?pageSize=200'))
+// the server caps pageSize at 100 and says nothing when it truncates, so read
+// every page — an assignment this misses is a blocker the diagnosis would
+// then fail to explain
+const allAssignments = [];
+for (let page = 1; page <= 50; page += 1) {
+  const res = await get(`/api/assignments?page=${page}&pageSize=100`);
+  const batch = rows(res);
+  allAssignments.push(...batch);
+  const totalPages = res.body && res.body.pagination ? res.body.pagination.totalPages : 1;
+  if (!batch.length || !totalPages || page >= totalPages) break;
+}
+const assignments = allAssignments
   .filter((a) => a.attachment && a.attachment.refType === 'JOBCARD' && Number(a.attachment.refId) === JOBCARD_ID);
 const openAssignments = assignments.filter((a) => !['COMPLETED', 'CANCELLED'].includes(a.status));
 

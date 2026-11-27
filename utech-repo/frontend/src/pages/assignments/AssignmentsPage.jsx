@@ -5,6 +5,7 @@ import api from '../../lib/api';
 import { useAuth } from '../../store/auth';
 import PageHeader from '../../components/ui/PageHeader';
 import DataTable from '../../components/ui/DataTable';
+import Pagination from '../../components/ui/Pagination';
 import Badge from '../../components/ui/Badge';
 import PdfViewerModal from '../../components/pdf/PdfViewerModal';
 import Modal from '../../components/ui/Modal';
@@ -50,6 +51,12 @@ export default function AssignmentsPage() {
   const isElevated = (user?.hierarchyLevel != null && user.hierarchyLevel <= 2) || user?.role === 'Project Engineer';
   const [tab, setTab] = useState('to-me');
   const [items, setItems] = useState([]);
+  // the list endpoint is paginated and the server caps pageSize at 100, so
+  // asking for "all of them" silently drops the rest — page through it
+  // instead, and show the pager so nobody is looking at a short list and
+  // believing it is the whole one
+  const [page, setPage] = useState(1);
+  const [pagination, setPagination] = useState(null);
   const [stats, setStats] = useState(null);
   const [completing, setCompleting] = useState(null);
   const [reopening, setReopening] = useState(null);
@@ -80,11 +87,11 @@ export default function AssignmentsPage() {
     if (departmentFilter) params.departmentId = departmentFilter;
     try {
       const [itemsRes, statsRes] = await Promise.all([
-        api.get('/assignments', { params: { ...params, pageSize: 200 } }),
+        api.get('/assignments', { params: { ...params, page, pageSize: 20 } }),
         api.get('/assignments/stats', { params: departmentFilter ? { departmentId: departmentFilter } : {} }),
       ]);
-      // the list endpoint is paginated — read the items array off the envelope
       setItems(itemsRes.data.items || []);
+      setPagination(itemsRes.data.pagination || null);
       setStats(statsRes.data);
     } catch (err) {
       console.error(err);
@@ -93,7 +100,9 @@ export default function AssignmentsPage() {
       setLoading(false);
     }
   }
-  useEffect(() => { load(); }, [tab, departmentFilter]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { load(); }, [tab, departmentFilter, page]); // eslint-disable-line react-hooks/exhaustive-deps
+  // a filter or tab change makes the current page number meaningless
+  useEffect(() => { setPage(1); }, [tab, departmentFilter]);
 
   async function confirmCancel() {
     if (!cancelling) return;
@@ -234,6 +243,7 @@ export default function AssignmentsPage() {
       </div>
 
       <DataTable columns={tab === 'to-me' ? toMeColumns : tab === 'by-me' ? byMeColumns : allColumns} rows={items} loading={loading} error={error} onRetry={load} />
+      <Pagination pagination={pagination} onPage={setPage} itemLabel="assignments" />
 
       {viewing && (
         <PdfViewerModal

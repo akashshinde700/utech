@@ -36,6 +36,23 @@ async function get(req, res) {
   res.json(e);
 }
 
+// One ledger row per expense that names a party; an expense with no party is
+// an internal cost and belongs in no party's statement.
+async function writeLedger(tx, expense) {
+  if (!expense.partyId) return;
+  await tx.partyLedger.create({
+    data: {
+      partyId: expense.partyId,
+      date: expense.date,
+      refType: 'expense',
+      refId: expense.id,
+      debit: 0,
+      credit: expense.amount,
+      notes: `Expense ${expense.number}`,
+    },
+  });
+}
+
 async function create(req, res) {
   if (!req.body.description?.trim()) throw new HttpError(400, 'Description is required');
   if (!req.body.amount || Number(req.body.amount) <= 0) throw new HttpError(400, 'Amount must be greater than 0');
@@ -47,29 +64,23 @@ async function create(req, res) {
   const number = await nextNumber('expense', 'EXP');
   const date = parseDate(data.date, 'expense date');
   if (!date) throw new HttpError(400, 'Expense date is required');
-  const e = await prisma.expense.create({
-    data: {
-      ...data,
-      date,
-      number,
-      createdById: req.user ? req.user.id : null,
-    },
-  });
   // H6: an expense against a party is a real money movement — write it to the
-  // party ledger (credit) so the party ledger report is not misleading.
-  if (e.partyId) {
-    await prisma.partyLedger.create({
+  // party ledger (credit) so the party ledger report is not misleading. The
+  // expense and its ledger row go in together: a ledger write that failed on
+  // its own would leave the statement short by exactly this amount, which is
+  // the misreading the ledger row exists to prevent.
+  const e = await prisma.$transaction(async (tx) => {
+    const created = await tx.expense.create({
       data: {
-        partyId: e.partyId,
-        date: e.date,
-        refType: 'expense',
-        refId: e.id,
-        debit: 0,
-        credit: e.amount,
-        notes: `Expense ${e.number}`,
+        ...data,
+        date,
+        number,
+        createdById: req.user ? req.user.id : null,
       },
     });
-  }
+    await writeLedger(tx, created);
+    return created;
+  });
   await audit(req, 'create', 'Expense', e.id, { number, amount: req.body.amount });
   res.status(201).json(e);
 }
@@ -82,22 +93,16 @@ async function update(req, res) {
     if (req.body[key] !== undefined) data[key] = req.body[key];
   }
   if (data.date !== undefined) data.date = parseDate(data.date, 'expense date');
-  const e = await prisma.expense.update({ where: { id }, data });
-  // H6: keep the party ledger row in sync when the party or amount changes.
-  if (e.partyId) {
-    await prisma.partyLedger.deleteMany({ where: { refType: 'expense', refId: id } });
-    await prisma.partyLedger.create({
-      data: {
-        partyId: e.partyId,
-        date: e.date,
-        refType: 'expense',
-        refId: id,
-        debit: 0,
-        credit: e.amount,
-        notes: `Expense ${e.number}`,
-      },
-    });
-  }
+  // H6: keep the party ledger row in sync when the party, amount or date
+  // changes — including when the party is cleared, which must take the old
+  // row with it or the former party keeps a credit for an expense that is no
+  // longer theirs.
+  const e = await prisma.$transaction(async (tx) => {
+    const saved = await tx.expense.update({ where: { id }, data });
+    await tx.partyLedger.deleteMany({ where: { refType: 'expense', refId: id } });
+    await writeLedger(tx, saved);
+    return saved;
+  });
   await audit(req, 'update', 'Expense', id);
   res.json(e);
 }
@@ -106,8 +111,10 @@ async function remove(req, res) {
   const id = parseInt(req.params.id, 10);
   // H6: removing an expense must remove its party ledger row too, else the
   // ledger report keeps a phantom credit after the expense is gone.
-  await prisma.partyLedger.deleteMany({ where: { refType: 'expense', refId: id } });
-  await prisma.expense.delete({ where: { id } });
+  await prisma.$transaction(async (tx) => {
+    await tx.partyLedger.deleteMany({ where: { refType: 'expense', refId: id } });
+    await tx.expense.delete({ where: { id } });
+  });
   await audit(req, 'delete', 'Expense', id);
   res.json({ ok: true });
 }
