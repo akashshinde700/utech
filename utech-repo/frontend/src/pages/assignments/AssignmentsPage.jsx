@@ -80,10 +80,11 @@ export default function AssignmentsPage() {
     if (departmentFilter) params.departmentId = departmentFilter;
     try {
       const [itemsRes, statsRes] = await Promise.all([
-        api.get('/assignments', { params }),
+        api.get('/assignments', { params: { ...params, pageSize: 200 } }),
         api.get('/assignments/stats', { params: departmentFilter ? { departmentId: departmentFilter } : {} }),
       ]);
-      setItems(itemsRes.data);
+      // the list endpoint is paginated — read the items array off the envelope
+      setItems(itemsRes.data.items || []);
       setStats(statsRes.data);
     } catch (err) {
       console.error(err);

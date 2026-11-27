@@ -339,6 +339,7 @@ export default function AppLayout() {
     masters: false,
     'task-management': false,
     'vendor-chain': false,
+    'vendor-portal': false,
     sales: false,
     'company-inventory': false,
     'customer-inventory': false,
