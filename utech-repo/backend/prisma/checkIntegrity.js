@@ -52,6 +52,13 @@ async function collect(prisma) {
       prisma.party.findMany({ select: { id: true } }),
     ]);
 
+  // Vendor-portal logins carry the party they act for. The column shipped
+  // without a foreign key behind it, so until that migration is applied the
+  // database cannot refuse a login pointing at a party that is gone -- and the
+  // migration that adds the constraint will fail if one already does. Checking
+  // it here is the pre-flight for exactly that.
+  const portalUsers = await prisma.user.findMany({ select: { id: true, partyId: true } });
+
   return {
     items, ledger, invoices, payments, lots,
     references: [
@@ -61,6 +68,7 @@ async function collect(prisma) {
       { label: 'Jobcard.itemId -> Item', rows: jobcards, column: 'itemId', validIds: ids(items) },
       { label: 'Project.partyId -> Party', rows: projects, column: 'partyId', validIds: ids(parties) },
       { label: 'DispatchChallan.invoiceId -> Invoice', rows: challans, column: 'invoiceId', validIds: ids(invoices) },
+      { label: 'User.partyId -> Party (vendor portal login)', rows: portalUsers, column: 'partyId', validIds: ids(parties) },
     ],
   };
 }
