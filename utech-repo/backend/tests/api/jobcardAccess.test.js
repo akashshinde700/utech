@@ -13,6 +13,7 @@ function makeDb({ assignmentCount = 0, taskCount = 0 } = {}) {
   return {
     assignment: { count: async () => assignmentCount },
     jobcardOperationAssignee: { count: async () => taskCount },
+    jobcard: { findUnique: async () => null },
   };
 }
 
@@ -22,6 +23,17 @@ describe('assertJobcardAccess — Project Engineer chain', () => {
   it('lets the recorded Project Engineer open their own project', async () => {
     const user = { id: 9, role: 'Project Engineer', scopeToDepartment: false };
     await expect(assertJobcardAccess(user, { ...JC }, makeDb())).resolves.toBeUndefined();
+  });
+
+  it('re-fetches projectEngineerId when the caller did not select it', async () => {
+    // regression: attachment.controller passed a select without
+    // projectEngineerId and the engineer was locked out of the drawings
+    const user = { id: 9, role: 'Project Engineer', scopeToDepartment: false };
+    const db = makeDb();
+    let fetched = 0;
+    db.jobcard.findUnique = async () => { fetched += 1; return { projectEngineerId: 9 }; };
+    await expect(assertJobcardAccess(user, { id: 1, assignedOperatorId: 20 }, db)).resolves.toBeUndefined();
+    expect(fetched).toBe(1);
   });
 
   it('still lets an engineer who is the assigned operator in', async () => {

@@ -9,7 +9,7 @@ const { audit } = require('../utils/audit');
 const { notifyUsers } = require('../utils/notify');
 const { effectiveChecklist, computeProgress, validateChecklistPayload } = require('../utils/jobcardProgress');
 const env = require('../config/env');
-const { hasAssignmentAccess, assertJobcardAccess, jobcardIdsAssignedTo } = require('../utils/jobcardAccess');
+const { assertJobcardAccess, jobcardIdsAssignedTo } = require('../utils/jobcardAccess');
 const { lockJobcard } = require('../utils/transactionLocks');
 const productionOutput = require('../services/productionOutput');
 // the owner's cancel releases customer-material reservations, which take the
@@ -28,25 +28,14 @@ const INCLUDE = {
   projectEngineer: { select: { id: true, name: true } },
 };
 
-// Project Engineers only ever see/act on jobcards assigned to them via
-// "Assigned Engineer" (assignedOperatorId). Operators AND department-scoped
-// roles can additionally reach a jobcard through the drawing Assignment chain
-// or a Task Progress item assigned to them (utils/jobcardAccess.js). Every
-// other role is unrestricted.
+// One access rule for every read/write on a jobcard (utils/jobcardAccess.js):
+// Project Engineers pass when they are the assigned operator OR the recorded
+// projectEngineerId OR hold a drawing assignment/task on the card; operators
+// and department-scoped roles reach it through the same chains. Every other
+// role is unrestricted. (This used to be a hand-rolled copy that compared only
+// assignedOperatorId and locked the recorded engineer out of their project.)
 async function assertOwnership(req, jc) {
-  if (!req.user) return;
-  if (req.user.role === 'Project Engineer' && jc.assignedOperatorId !== req.user.id) {
-    throw new HttpError(403, 'This project is not assigned to you');
-  }
-  if (req.user.role === 'OPERATOR') {
-    if (jc.assignedOperatorId === req.user.id) return;
-    if (!(await hasAssignmentAccess(req.user.id, jc.id))) {
-      throw new HttpError(403, 'This project is not assigned to you');
-    }
-  }
-  if (req.user.scopeToDepartment && !(await hasAssignmentAccess(req.user.id, jc.id))) {
-    throw new HttpError(403, 'This project is not assigned to you');
-  }
+  await assertJobcardAccess(req.user, jc);
 }
 
 function withProgress(jc) {
@@ -65,7 +54,17 @@ async function list(req, res) {
   if (search) andConditions.push({ OR: [{ number: { contains: search } }, { itemDescription: { contains: search } }] });
 
   if (req.user.role === 'Project Engineer') {
-    andConditions.push({ assignedOperatorId: req.user.id });
+    // the engineer owns projects they operate, projects recorded under their
+    // name (projectEngineerId) and projects handed to them through the
+    // drawing-assignment / task chain — same rule as assertJobcardAccess
+    const assignedIds = await jobcardIdsAssignedTo(req.user.id);
+    andConditions.push({
+      OR: [
+        { assignedOperatorId: req.user.id },
+        { projectEngineerId: req.user.id },
+        ...(assignedIds.length ? [{ id: { in: assignedIds } }] : []),
+      ],
+    });
   } else if (req.user.role === 'OPERATOR') {
     const assignedIds = await jobcardIdsAssignedTo(req.user.id);
     andConditions.push({
