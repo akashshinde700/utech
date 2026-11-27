@@ -20,6 +20,7 @@ router.get('/stock-ledger.xlsx', requirePermission('report.read'), ah(ctrl.stock
 // GST filing files. These are downloads for review/upload, never submissions.
 router.get('/gstr-1.json', requirePermission('report.read'), ah(gst.gstr1));
 router.get('/gstr-3b.json', requirePermission('report.read'), ah(gst.gstr3b));
+router.get('/itc-summary', requirePermission('report.read'), ah(gst.itcSummary));
 router.get('/receivables-aging.json', requirePermission('report.read'), ah(receivables.aging));
 
 module.exports = router;

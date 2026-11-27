@@ -128,7 +128,7 @@ export default function InvoiceView() {
 
       <div className="max-w-5xl space-y-5">
         {Number(inv.amountPaid) > 0 && <p className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">This invoice has payments. Its customer, items and tax are locked; use the approved credit note / return process for corrections.</p>}
-        <FormSection icon={ReceiptText} title="Invoice Details" actions={<Badge status={inv.overdue ? 'OVERDUE' : inv.status}>{inv.overdue ? 'OVERDUE' : inv.status}</Badge>}>
+        <FormSection icon={ReceiptText} title="Invoice Details" actions={<><Badge status={inv.overdue ? 'OVERDUE' : inv.status}>{inv.overdue ? 'OVERDUE' : inv.status}</Badge>{inv.reverseCharge && <span className="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-700" title="Tax payable by the recipient under reverse charge (section 9(3)/9(4))">Reverse charge</span>}</>}>
           <div className="flex flex-col gap-6 sm:flex-row sm:justify-between">
             <div className="min-w-0">
               <div className="mb-1 text-xs font-semibold uppercase tracking-wider text-slate-500">Bill To</div>

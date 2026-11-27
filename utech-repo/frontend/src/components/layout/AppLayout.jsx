@@ -16,7 +16,7 @@ import {
   ShoppingCart, PackageCheck, Briefcase, Wallet, FileSpreadsheet, Cog,
   RotateCcw, ArrowLeftToLine, FileDown, BarChart3, ChevronRight, Home,
   Boxes, SlidersHorizontal, Building2, ListChecks, CheckSquare, Layers, Menu, X, KeyRound,
-  Calculator, PanelLeftClose, PanelLeftOpen,
+  Calculator, PanelLeftClose, PanelLeftOpen, Mail,
 } from 'lucide-react';
 
 const SIDEBAR_COLLAPSED_KEY = 'utech.sidebar.collapsed';
@@ -156,6 +156,7 @@ const NAV_SECTIONS = [
     icon: Shield,
     items: [
       { to: '/users', label: 'Users', icon: UserCircle, perm: 'user.read' },
+      { to: '/emails', label: 'Email Outbox', icon: Mail, perm: 'user.read' },
       { to: '/roles', label: 'Roles', icon: Shield, perm: 'role.read' },
       { to: '/departments', label: 'Departments', icon: Building2, perm: 'department.read' },
       { to: '/department-subcategories', label: 'Department Roles', icon: Layers, perm: 'departmentSubcategory.read' },

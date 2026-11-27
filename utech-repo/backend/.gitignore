@@ -10,3 +10,4 @@ prisma/migrations/dev.db*
 # built SPA copied from frontend/dist for single-origin serving (regenerate with:
 # cd frontend && vite build && cp -r dist/* ../backend/public/)
 public/
+.email-outbox.jsonl

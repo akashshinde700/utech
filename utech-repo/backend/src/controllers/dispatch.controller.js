@@ -5,6 +5,7 @@ const { parseListQuery, paginated } = require('../utils/pagination');
 const { nextNumber } = require('../utils/numbering');
 const { audit } = require('../utils/audit');
 const stockService = require('../services/stockService');
+const { deriveEwayBill } = require('../utils/ewayBill');
 
 const INCLUDE = {
   party: { select: { id: true, name: true } },
@@ -31,6 +32,23 @@ async function get(req, res) {
   const d = await prisma.dispatchChallan.findUnique({ where: { id }, include: INCLUDE });
   if (!d) throw new HttpError(404, 'Dispatch not found');
   res.json(d);
+}
+
+// E-way bill derivation: eligibility (consignment value vs the notified
+// threshold) plus the ready-to-type Part-A payload. The number itself is
+// issued on the NIC portal and typed back into the challan.
+async function ewayBill(req, res) {
+  const id = parseInt(req.params.id, 10);
+  const d = await prisma.dispatchChallan.findUnique({
+    where: { id },
+    include: {
+      party: true,
+      lines: { include: { item: true } },
+      invoice: true,
+    },
+  });
+  if (!d) throw new HttpError(404, 'Dispatch not found');
+  res.json(deriveEwayBill(d));
 }
 
 
@@ -168,4 +186,4 @@ async function markStatus(req, res) {
   res.json(d);
 }
 
-module.exports = { list, get, create, markStatus };
+module.exports = { list, get, create, markStatus, ewayBill };

@@ -135,6 +135,9 @@ function streamInvoicePdf(invoice, res) {
   y = doc.y + 3;
   doc.font('Helvetica-Oblique').fontSize(7.5)
     .text(`Tax charged on ${isIntra ? 'intra-state (CGST + SGST)' : 'inter-state (IGST)'} basis.`, L, y);
+  if (invoice.reverseCharge) {
+    doc.text('Tax is payable by the recipient under reverse charge (section 9(3)/9(4) of the CGST/SGST Act).', L, doc.y + 1);
+  }
   y = doc.y + 8;
 
   if (COMPANY.bank) {

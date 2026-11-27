@@ -119,4 +119,44 @@ async function einvoice(req, res) {
   sendJson(res, `e-invoice-${invoice.number.replace(/[^A-Za-z0-9-]/g, '_')}.json`, built);
 }
 
-module.exports = { gstr1, gstr3b, einvoice };
+// Input-tax-credit working for one period: the GST charged on sales (output)
+// against the GST paid on approved/received purchases (input credit), and the
+// cash that would actually be payable. Read-only — filing stays on the portal.
+async function itcSummary(req, res) {
+  const period = periodOf(req);
+  const where = { date: { gte: period.from, lt: period.to }, status: { not: 'CANCELLED' } };
+  const [invoices, purchaseOrders] = await Promise.all([
+    prisma.invoice.findMany({
+      where,
+      select: { number: true, cgst: true, sgst: true, igst: true, reverseCharge: true },
+    }),
+    prisma.purchaseOrder.findMany({
+      where: { date: { gte: period.from, lt: period.to }, status: { in: ['APPROVED', 'PARTIALLY_RECEIVED', 'RECEIVED'] } },
+      select: { number: true, gstTotal: true, status: true },
+    }),
+  ]);
+  const sumTax = (rows) => rows.reduce(
+    (acc, r) => acc + Number(r.cgst ?? 0) + Number(r.sgst ?? 0) + Number(r.igst ?? 0),
+    0,
+  );
+  const outputTax = sumTax(invoices.filter((i) => !i.reverseCharge));
+  const outputTaxReverseCharge = sumTax(invoices.filter((i) => i.reverseCharge));
+  const inputTaxCredit = purchaseOrders.reduce((acc, po) => acc + Number(po.gstTotal || 0), 0);
+  await audit(req, 'export', 'ItcSummary', 0, { period: period.fp });
+  res.json({
+    period: period.fp,
+    outputTax,
+    outputTaxReverseCharge,
+    inputTaxCredit,
+    netCashPayable: Math.round((outputTax - inputTaxCredit) * 100) / 100,
+    invoiceCount: invoices.length,
+    purchaseOrderCount: purchaseOrders.length,
+    notes: [
+      'Input credit counts purchase orders that have passed approval (APPROVED or received against).',
+      'Reverse-charge output tax is shown separately: the recipient pays it, so it is not part of your cash liability.',
+      'An indicative working — the portal figures for GSTR-3B table 4 remain authoritative.',
+    ],
+  });
+}
+
+module.exports = { gstr1, gstr3b, einvoice, itcSummary };

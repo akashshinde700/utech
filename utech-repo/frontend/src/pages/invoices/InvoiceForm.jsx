@@ -55,7 +55,7 @@ export default function InvoiceForm() {
   const [lineErrors, setLineErrors] = useState([]);
   const [form, setForm] = useState({
     date: todayLocal(),
-    dueDate: '', partyId: '', isIntraState: true, discount: 0, notes: '', termsText: '',
+    dueDate: '', partyId: '', isIntraState: true, reverseCharge: false, discount: 0, notes: '', termsText: '',
     lines: [newLine()],
   });
 
@@ -74,6 +74,7 @@ export default function InvoiceForm() {
         dueDate: inv.dueDate ? inv.dueDate.slice(0, 10) : '',
         partyId: inv.partyId,
         isIntraState: !(Number(inv.igst) > 0),
+        reverseCharge: Boolean(inv.reverseCharge),
         discount: Number(inv.discount || 0),
         notes: inv.notes || '',
         termsText: inv.termsText || '',
@@ -252,6 +253,18 @@ export default function InvoiceForm() {
                   Inter-state (IGST)
                 </label>
               </div>
+            </FormField>
+            <FormField id="invoice-reverse-charge" label="Reverse Charge" className="sm:col-span-2" hint="Tick only when the supply is notified under section 9(3)/9(4) — the recipient then pays this GST. Printed on the invoice and reported as RegRev in the e-invoice.">
+              <label className="flex cursor-pointer items-center gap-2 pt-1.5 text-sm">
+                <input
+                  id="invoice-reverse-charge"
+                  type="checkbox"
+                  className="h-4 w-4 accent-brand-600"
+                  checked={form.reverseCharge}
+                  onChange={(e) => setField('reverseCharge', e.target.checked)}
+                />
+                Tax payable by recipient (RCM)
+              </label>
             </FormField>
             <FormField id="invoice-discount" label="Discount" hint="₹ off the taxable value — GST is charged on the net" error={errors.discount}>
               <input
