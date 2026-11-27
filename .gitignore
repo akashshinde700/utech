@@ -31,3 +31,7 @@ db/*.db
 .idea/
 .qodo/
 .claude/
+
+# --- demo video workspace + generated walkthrough (large binary artifacts) ---
+video-output/
+/*.mp4

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { Play, Send, RotateCcw, Upload, CheckCircle2, Eye, Info, Loader2 } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { Play, Send, RotateCcw, Upload, CheckCircle2, Eye, Info, Loader2, ShoppingCart, ExternalLink } from 'lucide-react';
 import api from '../../lib/api';
 import { useAuth } from '../../store/auth';
 import PageHeader from '../../components/ui/PageHeader';
@@ -9,6 +10,7 @@ import PdfViewerModal from '../../components/pdf/PdfViewerModal';
 import Modal from '../../components/ui/Modal';
 import ConfirmDialog from '../../components/ui/ConfirmDialog';
 import { date as fmtDate, datetime as fmtDateTime } from '../../lib/format';
+import { hasPermission } from '../../lib/permissions';
 import toast from 'react-hot-toast';
 
 const STATUS_BADGE = {
@@ -260,6 +262,35 @@ export default function AssignmentsPage() {
               <div><span className="text-slate-500">Due:</span> <span className="font-medium">{fmtDate(detailsFor.dueDate)}</span></div>
             </div>
             <div><span className="text-slate-500">Status:</span> <Badge status={STATUS_BADGE[detailsFor.status]}>{detailsFor.status.replace('_', ' ')}</Badge></div>
+
+            {hasPermission(user, 'vendorWorkOrder.create') && (
+              <div className="rounded-lg border border-brand-100 bg-brand-50/50 p-3">
+                <div className="mb-2 flex items-center gap-2 text-sm font-semibold text-slate-700">
+                  <ShoppingCart className="h-4 w-4 text-brand-600" /> Outsource this drawing
+                </div>
+                <p className="mb-2 text-xs text-slate-500">
+                  The vendor work order inherits the drawing, project and department from this assignment.
+                </p>
+                <Link
+                  className="btn-primary !px-3 !py-1.5 text-xs inline-flex items-center gap-1"
+                  to={`/vendor-work-orders/new?assignmentId=${detailsFor.id}`}
+                  onClick={() => setDetailsFor(null)}
+                >
+                  Raise vendor work order <ExternalLink className="h-3.5 w-3.5" />
+                </Link>
+                {(detailsFor.vendorWorkOrders || []).length > 0 && hasPermission(user, 'vendorWorkOrder.read') && (
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    {detailsFor.vendorWorkOrders.map((w) => (
+                      <Link key={w.id} to={`/vendor-work-orders/${w.id}`} onClick={() => setDetailsFor(null)}
+                        className="rounded-md border border-slate-200 bg-white px-2 py-1 text-xs font-medium text-brand-700 hover:bg-slate-50">
+                        {w.number} · {w.status}
+                      </Link>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+
             {detailsFor.instructions && (
               <div className="border-t border-slate-100 pt-2">
                 <div className="mb-1 text-slate-500">Instructions</div>

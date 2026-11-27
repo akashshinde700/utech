@@ -160,10 +160,14 @@ async function main(prisma = defaultPrisma) {
     (p.module === 'user' && p.action === 'read') ||
     (['department', 'departmentSubcategory'].includes(p.module) && p.action === 'read') ||
     (p.module === 'assignment' && ['create', 'read', 'update'].includes(p.action)) ||
+    // read-only party lists are needed to pick a customer/vendor while raising
+    // a VWO/PO — without them the SearchableSelect renders "No matches found"
+    (['customerParty', 'vendorParty', 'item'].includes(p.module) && p.action === 'read') ||
     // the Project Engineer starts every chain, so they must be able to see how
-    // far a scope travelled — including out to an external vendor and back
-    (p.module === 'vendorWorkOrder' && p.action === 'read') ||
-    (['purchase', 'grn'].includes(p.module) && p.action === 'read') ||
+    // far a scope travelled — and to hand a drawing straight to a vendor,
+    // raise the PO and book the return back in through a GRN.
+    (p.module === 'vendorWorkOrder' && ['read', 'create', 'update'].includes(p.action)) ||
+    (['purchase', 'grn'].includes(p.module) && ['read', 'create'].includes(p.action)) ||
     // oversees Task Progress across every department, read-only
     (p.module === 'task' && p.action === 'read')
   ));
