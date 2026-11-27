@@ -219,10 +219,18 @@ reload, no remount of the app shell, and no device detection.
 
 | Check | Result |
 |---|---|
-| `npm run lint`, `npm test`, `npm run build` (frontend) | PASS — 29 files, 246 tests; build succeeded |
-| `npm run test:e2e` (Chromium demo stack) | PASS — 61 passed, 2 intentionally skipped (`PWA production`, guide screenshot) |
-| `E2E_PWA=1` offline PWA spec against a real production preview | PASS — shell + hashed assets cached, `/api/` never cached, offline login form renders |
+| `npm run lint` (frontend) | **PASS** — exit 0 |
+| `npm test` (frontend, `npx vitest run`) | **PASS** — 29 files, 251 tests |
+| `npm run build` (frontend) | **PASS** (pre-existing >500kB `charts`/`page-assignments` chunk warnings unchanged) |
+| `e2e/desktop-tablet-pwa.spec.js` (8 tiers, manifest shortcuts, keyboard, deep-link refresh) | **PASS** — 11/11 |
+| `e2e/mobile-viewports.spec.js` + `e2e/pwa-offline.spec.js` (demo stack) | **PASS** — 12 passed, 1 skipped (offline needs a production build, see next row) |
+| `E2E_PWA=1` offline PWA spec against a real production `vite preview` build | **PASS** — shell + hashed assets cached, `/api/` never cached, offline login form renders |
 | Real Windows Chrome/Edge, macOS Chrome/Edge, Android Chrome, iOS Safari and physical tablet installs | **NOT verified in this sandbox** — those OS/browser/device combinations are not available here. See manual checklist below. |
+
+> Note: the earlier `tests/unit/invoiceTotals.test.js` "Cannot find module
+> `decimal.js`" failure was an environment issue (backend `node_modules` not
+> installed) — the module is declared in `backend/package.json`. With backend
+> deps installed the full 251-test frontend suite passes.
 
 ## Manual release checklist on real hardware
 
