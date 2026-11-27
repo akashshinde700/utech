@@ -93,7 +93,10 @@ const upload = multer({
 // job-card API, not just the role-level jobcard.read/update grant.
 async function assertJobcardOwnership(req, refType, jobcardId) {
   if (refType !== 'JOBCARD') return;
-  const jc = await prisma.jobcard.findUnique({ where: { id: jobcardId }, select: { id: true, assignedOperatorId: true } });
+  // projectEngineerId must ride along: the shared access rule admits the
+  // recorded engineer, and a select that drops it locks them out of the
+  // drawings (this exact omission 403'd the assign flow)
+  const jc = await prisma.jobcard.findUnique({ where: { id: jobcardId }, select: { id: true, assignedOperatorId: true, projectEngineerId: true } });
   if (!jc) throw new HttpError(404, 'Jobcard not found');
   await assertJobcardAccess(req.user, jc);
 }

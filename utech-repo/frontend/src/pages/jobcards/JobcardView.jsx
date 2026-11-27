@@ -54,6 +54,10 @@ export default function JobcardView() {
 
   const isAdmin = ['SUPERADMIN', 'MANAGER'].includes(user?.role);
   const isOwner = jc && jc.assignedOperatorId === user?.id;
+  // the recorded Project Engineer orchestrates the project — they must see all
+  // its documents to hand pages out (before their first assignment nothing was
+  // "assigned to them", which hid every file and dead-ended the assign flow)
+  const isRecordedEngineer = jc && jc.projectEngineerId === user?.id;
   const canEditProgress = isAdmin || isOwner;
 
   // Anyone viewing a project they don't own and isn't admin only got here via
@@ -61,7 +65,7 @@ export default function JobcardView() {
   // specific document/pages) — they only ever see the documents (and, within
   // a document, only the pages) that were actually assigned to them. The
   // project owner / admin still sees everything.
-  const scoped = !isAdmin && !isOwner;
+  const scoped = !isAdmin && !isOwner && !isRecordedEngineer;
   function myPagesForAttachment(attachmentId) {
     const rows = (assignmentsByAttachment[attachmentId] || []).filter((r) => r.assignedTo?.id === user?.id);
     if (!rows.length) return undefined; // not assigned to me at all
@@ -366,7 +370,10 @@ export default function JobcardView() {
           <div className="flex items-center gap-2 bg-slate-50 rounded-xl p-3 border border-slate-100">
             <User className="w-4 h-4 text-slate-400" />
             <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">Engineer</span>
-            <span className="font-medium text-slate-900 text-sm">{jc.assignedOperator?.name || '—'}</span>
+            {/* the form binds the Project Engineer (projectEngineerId); the
+                operator chip below covers the shop-floor hand-off, so prefer
+                the recorded engineer and fall back to the assigned operator */}
+            <span className="font-medium text-slate-900 text-sm">{jc.projectEngineer?.name || jc.assignedOperator?.name || '—'}</span>
           </div>
           <div className="flex items-center gap-2 bg-slate-50 rounded-xl p-3 border border-slate-100">
             <Flag className="w-4 h-4 text-slate-400" />

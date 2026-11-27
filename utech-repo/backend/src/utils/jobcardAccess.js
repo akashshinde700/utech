@@ -24,7 +24,14 @@ async function assertJobcardAccess(user, jc, db = prisma) {
     // the engineer bound to the project (projectEngineerId) owns it too — the
     // old check compared only assignedOperatorId, so the Project Engineer the
     // form itself recorded could not open their own project
-    const ok = jc.assignedOperatorId === user.id || jc.projectEngineerId === user.id;
+    let recordedEngineerId = jc.projectEngineerId;
+    if (recordedEngineerId === undefined) {
+      // the caller's select did not load the field — fetch it instead of
+      // silently treating the project as unowned by the engineer
+      const row = await db.jobcard.findUnique({ where: { id: jc.id }, select: { projectEngineerId: true } });
+      recordedEngineerId = row ? row.projectEngineerId : null;
+    }
+    const ok = jc.assignedOperatorId === user.id || recordedEngineerId === user.id;
     if (!ok && !(await hasAssignmentAccess(user.id, jc.id, db))) {
       throw new HttpError(403, 'This project is not assigned to you');
     }
