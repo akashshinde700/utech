@@ -31,6 +31,7 @@ function makeUser({
   isActive = true,
   email = 'u@utech.local',
   name = 'Test User',
+  partyId = null,
 } = {}) {
   return {
     id,
@@ -40,6 +41,8 @@ function makeUser({
     departmentId,
     scopeToDepartment,
     hierarchyLevel,
+    // vendor portal: the party this login acts for (null for staff)
+    partyId,
     role: {
       name: role,
       scopeToDepartment,

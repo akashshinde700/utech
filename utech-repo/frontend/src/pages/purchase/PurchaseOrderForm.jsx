@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Plus, Trash2, ArrowLeft, Save, ShoppingCart, ListPlus } from 'lucide-react';
 import api from '../../lib/api';
@@ -37,6 +37,19 @@ export default function PurchaseOrderForm() {
     expectedDate: '', partyId: '', notes: '',
     lines: [newLine()],
   });
+  // Automated vendor scorecard for the selected vendor — surfaces the GRN
+  // acceptance / on-time / returns record before the order goes out. A HIGH
+  // risk band is a flag to review, not a block.
+  const [vendorScore, setVendorScore] = useState(null);
+  useEffect(() => {
+    if (!form.partyId) { setVendorScore(null); return undefined; }
+    let alive = true;
+    setVendorScore('loading');
+    api.get(`/parties/${form.partyId}/scorecard`)
+      .then((r) => { if (alive) setVendorScore(r.data); })
+      .catch(() => { if (alive) setVendorScore(null); });
+    return () => { alive = false; };
+  }, [form.partyId]);
 
 
   const totals = useMemo(() => {
@@ -148,7 +161,7 @@ export default function PurchaseOrderForm() {
             <FormField id="expectedDate" label="Expected Delivery" error={show('expectedDate')} htmlFor="expectedDate">
               <input id="expectedDate" type="date" className={styles.input} value={form.expectedDate} onChange={(e) => set('expectedDate', e.target.value)} />
             </FormField>
-            <FormField id="partyId" label="Vendor" required error={show('partyId')} htmlFor="partyId" className="sm:col-span-2">
+            <FormField id="partyId" label="Vendor" required error={show('partyId')} htmlFor="partyId" className="sm:col-span-2" hint={vendorScore && vendorScore !== 'loading' && vendorScore.riskBand && vendorScore.riskBand !== 'INSUFFICIENT_DATA' ? undefined : 'Performance history appears once receipts are recorded'}>
               <SearchableSelect
                 id="partyId"
                 value={form.partyId}
@@ -159,6 +172,18 @@ export default function PurchaseOrderForm() {
                 error={show('partyId')}
                 emptyText="No vendors match"
               />
+              {vendorScore && vendorScore !== 'loading' && vendorScore.riskBand && vendorScore.riskBand !== 'INSUFFICIENT_DATA' && (
+                <p
+                  className={`mt-2 rounded-lg px-3 py-2 text-xs ${vendorScore.riskBand === 'HIGH' ? 'bg-red-50 text-red-800' : vendorScore.riskBand === 'MEDIUM' ? 'bg-amber-50 text-amber-900' : 'bg-emerald-50 text-emerald-800'}`}
+                  data-testid="vendor-score-hint"
+                >
+                  <strong>{vendorScore.riskBand} risk{vendorScore.grade != null ? ` (${vendorScore.grade}/100)` : ''}</strong>
+                  {' — '}receipt acceptance {vendorScore.metrics.acceptanceRate == null ? '—' : `${Math.round(vendorScore.metrics.acceptanceRate * 100)}%`},
+                  {' '}on-time {vendorScore.metrics.onTimeRate == null ? '—' : `${Math.round(vendorScore.metrics.onTimeRate * 100)}%`},
+                  {' '}returns {vendorScore.metrics.returnRate == null ? '—' : `${Math.round(vendorScore.metrics.returnRate * 100)}%`}.
+                  {vendorScore.flags.length > 0 ? ` ${vendorScore.flags[0]}.` : ''}
+                </p>
+              )}
             </FormField>
             <FormField id="notes" label="Notes" error={show('notes')} htmlFor="notes" className="sm:col-span-2">
               <textarea id="notes" rows={2} className={styles.textarea} value={form.notes} onChange={(e) => set('notes', e.target.value)} />

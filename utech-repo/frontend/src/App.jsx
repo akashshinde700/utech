@@ -73,6 +73,7 @@ const ProjectView = lazyPage(() => import('./pages/project/ProjectView.jsx'));
 const ReportsPage = lazyPage(() => import('./pages/reports/ReportsPage.jsx'));
 const GstReturnsPage = lazyPage(() => import('./pages/gst/GstReturnsPage.jsx'));
 const EmailsPage = lazyPage(() => import('./pages/emails/EmailsPage.jsx'));
+const VendorPortalPage = lazyPage(() => import('./pages/vendorPortal/VendorPortalPage.jsx'));
 const ReceivablesAgingPage = lazyPage(() => import('./pages/reports/ReceivablesAgingPage.jsx'));
 const ProductionPlanPage = lazyPage(() => import('./pages/production/ProductionPlanPage.jsx'));
 const SalesAnalytics = lazyPage(() => import('./pages/analytics/SalesAnalytics.jsx'));
@@ -115,7 +116,7 @@ const QualityCertificate = lazyPage(() => import('./pages/quality/QualityCertifi
 // URL bounces back to "/" (server-side ownership checks back this up on
 // every API call, this is just so the nav/UX doesn't dangle broken links)
 function isRestrictedUser(user) {
-  return user?.role === 'OPERATOR' || user?.role === 'Project Engineer' || !!user?.scopeToDepartment;
+  return user?.role === 'OPERATOR' || user?.role === 'Project Engineer' || user?.role === 'VENDOR' || !!user?.scopeToDepartment;
 }
 // Must stay in step with RESTRICTED_NAV_SECTIONS in AppLayout: every link
 // the restricted sidebar renders has to be openable, otherwise the menu item
@@ -132,6 +133,7 @@ const RESTRICTED_ALLOWED_PATHS = [
   /^\/vendor-work-orders(?:\/.*)?$/, // vendor work orders + PO/GRN chain
   /^\/purchase-orders(?:\/.*)?$/,
   /^\/grns(?:\/.*)?$/,
+  /^\/vendor-portal$/,  // external vendor portal (own party only)
 ];
 
 function Protected({ children }) {
@@ -295,6 +297,7 @@ export default function App() {
         <Route path="reports" element={<ReportsPage />} />
         <Route path="gst-returns" element={<GstReturnsPage />} />
         <Route path="emails" element={<EmailsPage />} />
+        <Route path="vendor-portal" element={<VendorPortalPage />} />
         <Route path="receivables-aging" element={<ReceivablesAgingPage />} />
 
         <Route path="analytics/sales" element={<SalesAnalytics />} />

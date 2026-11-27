@@ -51,6 +51,49 @@ async function ewayBill(req, res) {
   res.json(deriveEwayBill(d));
 }
 
+// Downloadable e-way bill JSON in the portal's bulk-upload shape (a billLists
+// array, one entry per challan). Adapted from the resilient-tech/ewaybill
+// approach: the file is prepared for review and upload on the portal — the
+// ERP never files it itself.
+async function ewayBillJson(req, res) {
+  const id = parseInt(req.params.id, 10);
+  const d = await prisma.dispatchChallan.findUnique({
+    where: { id },
+    include: {
+      party: true,
+      lines: { include: { item: { include: { uom: true } } } },
+      invoice: true,
+    },
+  });
+  if (!d) throw new HttpError(404, 'Dispatch not found');
+  const derived = deriveEwayBill(d);
+  const party = d.party || {};
+  const bill = {
+    ...derived.partA,
+    docDate: String(derived.partA.docDate).slice(0, 10),
+    toAddr1: party.addressLine1 || party.city || '',
+    toPlace: party.city || '',
+    toPincode: Number(party.pincode) || 0,
+    transactionType: 'OUTWARD',
+    itemList: (d.lines || []).map((l, i) => ({
+      slNo: String(i + 1),
+      hsnCode: l.hsnCode || (l.item && l.item.hsnCode) || '',
+      productDesc: (l.item && l.item.name) || l.notes || 'Item',
+      qty: Number(l.qty),
+      unit: String((l.uomCode || (l.item && l.item.uom && l.item.uom.code) || 'NOS')).slice(0, 6).toUpperCase(),
+      taxableValue: Math.round(Number(l.qty) * Number(l.rate || 0) * 100) / 100,
+    })),
+  };
+  await audit(req, 'export', 'EwayBill', id, { number: d.number });
+  res.set('Content-Type', 'application/json; charset=utf-8');
+  res.set('Content-Disposition', `attachment; filename="eway-bill-${d.number.replace(/[^A-Za-z0-9-]/g, '_')}.json"`);
+  res.json({
+    version: '1.0.0421',
+    billLists: [bill],
+    warnings: derived.warnings,
+  });
+}
+
 
 // When a challan names the invoice it fulfils, that reference has to mean
 // something: the invoice must exist, belong to the same customer, still be
@@ -186,4 +229,4 @@ async function markStatus(req, res) {
   res.json(d);
 }
 
-module.exports = { list, get, create, markStatus, ewayBill };
+module.exports = { list, get, create, markStatus, ewayBill, ewayBillJson };
