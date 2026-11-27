@@ -20,8 +20,14 @@ async function hasAssignmentAccess(userId, jobcardId, db = prisma) {
 
 async function assertJobcardAccess(user, jc, db = prisma) {
   if (!user) return;
-  if (user.role === 'Project Engineer' && jc.assignedOperatorId !== user.id) {
-    throw new HttpError(403, 'This project is not assigned to you');
+  if (user.role === 'Project Engineer') {
+    // the engineer bound to the project (projectEngineerId) owns it too — the
+    // old check compared only assignedOperatorId, so the Project Engineer the
+    // form itself recorded could not open their own project
+    const ok = jc.assignedOperatorId === user.id || jc.projectEngineerId === user.id;
+    if (!ok && !(await hasAssignmentAccess(user.id, jc.id, db))) {
+      throw new HttpError(403, 'This project is not assigned to you');
+    }
   }
   if (user.role === 'OPERATOR') {
     if (jc.assignedOperatorId === user.id) return;

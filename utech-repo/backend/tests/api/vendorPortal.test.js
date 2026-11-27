@@ -63,7 +63,7 @@ describe('vendor portal scoping', () => {
 
   it('summary counts and grade come from scoped queries', async () => {
     getDb().when('purchaseOrder.count', 3);
-    getDb().when('grn.count', 2);
+    getDb().when('gRN.count', 2);
     getDb().when('vendorWorkOrder.count', 1);
     getDb().when('purchaseOrder.findMany', []);
     getDb().when('purchaseReturn.findMany', []);
