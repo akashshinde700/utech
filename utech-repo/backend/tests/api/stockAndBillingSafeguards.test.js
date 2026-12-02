@@ -83,6 +83,22 @@ describe('stock and accounting safeguards', () => {
     expect(getDb().calls('stockLedger.create')).toHaveLength(0);
   });
 
+  it.each([
+    { qtyPlanned: 1.2345, materialConsumptions: [] },
+    { qtyPlanned: 1, materialConsumptions: [{ itemId: 5, qtyPlanned: 1.2345 }] },
+    { qtyPlanned: 1, materialConsumptions: [{ itemId: 5, qtyPlanned: 1, qtyConsumed: 1.2345 }] },
+  ])('rejects production input exceeding stock precision', async (fields) => {
+    const res = await auth(request(app).post('/api/production/batches')).send({ date: '2026-01-01', shiftId: 1, itemId: 4, ...fields });
+    expect(res.status).toBe(400);
+    expect(getDb().calls('productionBatch.create')).toHaveLength(0);
+  });
+
+  it('rejects over-precise consumption before updating material', async () => {
+    const res = await auth(request(app).post('/api/production/batches/8/materials')).send({ materialId: 5, qtyConsumed: 0.0001 });
+    expect(res.status).toBe(400);
+    expect(getDb().calls('productionMaterial.update')).toHaveLength(0);
+  });
+
   it('does not post production output or consumption when the completion claim loses', async () => {
     getDb().when('productionBatch.findUnique', { id: 8, status: 'IN_PROGRESS', itemId: 4, materialConsumptions: [{ itemId: 5, qtyConsumed: 4 }] });
     getDb().when('productionBatch.updateMany', { count: 0 });

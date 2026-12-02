@@ -115,6 +115,21 @@ describe('Tally export and sync', () => {
     expect(post).not.toHaveBeenCalled();
   });
 
+  it.each(['http://10.attacker.example', 'http://192.168.attacker.example', 'http://172.16.attacker.example'])('rejects public DNS names masquerading as private IPs: %s', async (endpoint) => {
+    const post = vi.spyOn(require('axios'), 'post');
+    const res = await auth(request(app).post('/api/tally/sync').send({ endpoint, data: '<ENVELOPE/>' }));
+    expect(res.status).toBe(400);
+    expect(post).not.toHaveBeenCalled();
+  });
+
+  it.each(['<RESPONSE><ERRORS>1</ERRORS></RESPONSE>', '<RESPONSE><ERRORS>001</ERRORS></RESPONSE>', '<RESPONSE><LINEERROR>Ledger not found</LINEERROR></RESPONSE>'])('does not report success for a Tally import error', async (data) => {
+    vi.spyOn(require('axios'), 'post').mockResolvedValue({ data });
+    const res = await auth(request(app).post('/api/tally/sync').send({ endpoint: 'http://localhost:9000', data: '<ENVELOPE/>' }));
+    expect(res.status).toBe(502);
+    expect(res.body.success).toBe(false);
+    expect(res.body.error).toMatch(/import errors/i);
+  });
+
   it('disables redirects when pushing XML to the configured Tally server', async () => {
     const post = vi.spyOn(require('axios'), 'post').mockImplementation((_url, _data, config) => {
       // A 302 followed to a public host would defeat the endpoint allow-list.

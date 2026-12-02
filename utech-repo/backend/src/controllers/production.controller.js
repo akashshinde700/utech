@@ -7,6 +7,7 @@ const { audit } = require('../utils/audit');
 const stockService = require('../services/stockService');
 const productionOutput = require('../services/productionOutput');
 const { dateRangeFilter } = require('../utils/dates');
+const { lockProductionBatch } = require('../utils/transactionLocks');
 
 const PRODUCTION_INCLUDE = {
   shift: true,
@@ -139,12 +140,6 @@ async function updateBatch(req, res) {
   const id = parseInt(req.params.id, 10);
   const { materialConsumptions, ...rest } = req.body;
 
-  const existing = await prisma.productionBatch.findUnique({ where: { id } });
-  if (!existing) throw new HttpError(404, 'Production batch not found');
-  if (existing.status === 'COMPLETED' || existing.status === 'CANCELLED') {
-    throw new HttpError(400, 'Cannot update batch in ' + existing.status + ' status');
-  }
-
   const data = {};
   // explicit whitelist — a generic edit must never reach id/number/status or
   // the completion quantities (set by the complete endpoint)
@@ -154,6 +149,12 @@ async function updateBatch(req, res) {
   if (data.date) data.date = new Date(data.date);
 
   const batch = await prisma.$transaction(async (tx) => {
+    await lockProductionBatch(tx, id);
+    const existing = await tx.productionBatch.findUnique({ where: { id } });
+    if (!existing) throw new HttpError(404, 'Production batch not found');
+    if (!['PLANNED', 'IN_PROGRESS'].includes(existing.status)) {
+      throw new HttpError(400, 'Cannot update batch in ' + existing.status + ' status');
+    }
     if (materialConsumptions) {
       await tx.productionMaterial.deleteMany({ where: { batchId: id } });
     }
@@ -167,13 +168,14 @@ async function updateBatch(req, res) {
     
     await audit(req, 'update', 'ProductionBatch', id, { number: updated.number }, tx);
     return updated;
-  });
+  }, { isolationLevel: 'ReadCommitted' });
   res.json(batch);
 }
 
 async function startBatch(req, res) {
   const id = parseInt(req.params.id, 10);
   const batch = await prisma.$transaction(async (tx) => {
+    await lockProductionBatch(tx, id);
     const existing = await tx.productionBatch.findUnique({ where: { id } });
     if (!existing) throw new HttpError(404, 'Production batch not found');
     if (existing.status !== 'PLANNED') {
@@ -191,7 +193,7 @@ async function startBatch(req, res) {
     
     await audit(req, 'start', 'ProductionBatch', id, { number: updated.number }, tx);
     return updated;
-  });
+  }, { isolationLevel: 'ReadCommitted' });
   res.json(batch);
 }
 
@@ -200,6 +202,7 @@ async function completeBatch(req, res) {
   const { qtyProduced, qtyRejected } = req.body;
   
   const batch = await prisma.$transaction(async (tx) => {
+    await lockProductionBatch(tx, id);
     const existing = await tx.productionBatch.findUnique({ 
       where: { id },
       include: { materialConsumptions: true, item: true }
@@ -248,20 +251,22 @@ async function completeBatch(req, res) {
     await productionOutput.syncJobcardOutput(tx, existing.jobcardId);
     await audit(req, 'complete', 'ProductionBatch', id, { number: updated.number, qtyProduced, qtyRejected }, tx);
     return updated;
-  });
+  }, { isolationLevel: 'ReadCommitted' });
   res.json(batch);
 }
 
 async function cancelBatch(req, res) {
   const id = parseInt(req.params.id, 10);
-  const existing = await prisma.productionBatch.findUnique({ where: { id } });
-  if (!existing) throw new HttpError(404, 'Production batch not found');
-  if (existing.status === 'COMPLETED') {
-    throw new HttpError(400, 'Cannot cancel completed batch');
-  }
-  
-  await prisma.productionBatch.update({ where: { id }, data: { status: 'CANCELLED' } });
-  await audit(req, 'cancel', 'ProductionBatch', id, { number: existing.number });
+  await prisma.$transaction(async (tx) => {
+    await lockProductionBatch(tx, id);
+    const existing = await tx.productionBatch.findUnique({ where: { id } });
+    if (!existing) throw new HttpError(404, 'Production batch not found');
+    if (!['PLANNED', 'IN_PROGRESS'].includes(existing.status)) {
+      throw new HttpError(400, 'Cannot cancel batch in ' + existing.status + ' status');
+    }
+    await tx.productionBatch.update({ where: { id }, data: { status: 'CANCELLED' } });
+    await audit(req, 'cancel', 'ProductionBatch', id, { number: existing.number }, tx);
+  }, { isolationLevel: 'ReadCommitted' });
   res.json({ ok: true });
 }
 
@@ -270,6 +275,7 @@ async function updateMaterialConsumption(req, res) {
   const { materialId, qtyConsumed } = req.body;
 
   const batch = await prisma.$transaction(async (tx) => {
+    await lockProductionBatch(tx, id);
     const existing = await tx.productionBatch.findUnique({ where: { id } });
     if (!existing) throw new HttpError(404, 'Production batch not found');
     // consumption drives the stock ledger at completion — editing it after
@@ -290,7 +296,7 @@ async function updateMaterialConsumption(req, res) {
 
     await audit(req, 'updateMaterial', 'ProductionBatch', id, { number: existing.number, materialId, qtyConsumed }, tx);
     return updated;
-  });
+  }, { isolationLevel: 'ReadCommitted' });
   res.json(batch);
 }
 

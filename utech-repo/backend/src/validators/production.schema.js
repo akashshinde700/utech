@@ -19,8 +19,8 @@ const completeBatchSchema = z.object({
 
 const materialSchema = z.object({
   itemId: z.number().int().positive(),
-  qtyPlanned: z.number().nonnegative(),
-  qtyConsumed: z.number().nonnegative().optional(),
+  qtyPlanned: quantity(z.number().nonnegative()),
+  qtyConsumed: quantity(z.number().nonnegative()).optional(),
   uomCode: z.string().optional().nullable(),
   notes: z.string().optional().nullable(),
 });
@@ -36,7 +36,7 @@ const createBatchSchema = z.object({
   jobcardId: z.number().int().positive().optional().nullable(),
   bomId: z.number().int().positive().optional().nullable(),
   machineId: z.number().int().positive().optional().nullable(),
-  qtyPlanned: z.number().nonnegative().default(0),
+  qtyPlanned: quantity(z.number().nonnegative()).default(0),
   notes: z.string().optional().nullable(),
   materialConsumptions: z.array(materialSchema).default([]),
 });
@@ -48,7 +48,7 @@ const updateBatchSchema = z.object({
   jobcardId: z.number().int().positive().optional().nullable(),
   bomId: z.number().int().positive().optional().nullable(),
   machineId: z.number().int().positive().optional().nullable(),
-  qtyPlanned: z.number().nonnegative().optional(),
+  qtyPlanned: quantity(z.number().nonnegative()).optional(),
   notes: z.string().optional().nullable(),
   materialConsumptions: z.array(materialSchema).optional(),
 });
@@ -56,7 +56,7 @@ const updateBatchSchema = z.object({
 // qtyConsumed becomes a stock-out at completion — it must be a real number
 const updateMaterialConsumptionSchema = z.object({
   materialId: z.number().int().positive(),
-  qtyConsumed: z.number().nonnegative(),
+  qtyConsumed: quantity(z.number().nonnegative()),
 });
 
 const shiftSchema = z.object({
