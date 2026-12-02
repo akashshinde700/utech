@@ -84,6 +84,7 @@ const setProgressSchema = z.object({
 const reworkTaskSchema = z.object({
   reworkReason: z.string().min(2),
   assignedToId: z.number().int().optional().nullable(),
+  assigneeIds: z.array(z.number().int()).max(25).optional(),
   dueDate: z.coerce.date().optional().nullable(),
   priority: z.enum(['LOW', 'MEDIUM', 'HIGH', 'URGENT']).optional(),
 });

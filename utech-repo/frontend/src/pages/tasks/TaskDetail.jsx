@@ -1,17 +1,19 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   Loader2, User, Calendar, Clock, MessageSquare, Paperclip, Activity as ActivityIcon,
-  Check, Play, Pause, CheckCircle2, XCircle, RotateCcw, Ban, UserPlus, Wrench, Upload, Trash2, Download, Send, ShieldCheck,
+  Check, Play, Pause, CheckCircle2, XCircle, RotateCcw, Ban, UserPlus, Wrench, Upload,
+  Trash2, Download, Send, ShieldCheck, Pencil, CheckSquare, Square,
 } from 'lucide-react';
 import api from '../../lib/api';
+import fetchAllPages from '../../lib/fetchAllPages';
 import Modal from '../../components/ui/Modal';
-import SearchableSelect from '../../components/ui/SearchableSelect';
 import Badge from '../../components/ui/Badge';
 import ActivityTimeline from '../../components/jobcards/ActivityTimeline';
 import { styles } from '../../lib/formStyles';
 import { date, datetime } from '../../lib/format';
 import { hasPermission } from '../../lib/permissions';
 import { useAuth } from '../../store/auth';
+import TaskFormModal from './TaskFormModal';
 import toast from 'react-hot-toast';
 
 const TABS = ['Details', 'Comments', 'Attachments', 'Activity'];
@@ -45,11 +47,14 @@ export default function TaskDetail({ taskId, onClose, onChanged }) {
 
   const [assigning, setAssigning] = useState(false);
   const [assignUsers, setAssignUsers] = useState([]);
-  const [assignTo, setAssignTo] = useState('');
+  const [assignTo, setAssignTo] = useState([]);
+  const [reassignNote, setReassignNote] = useState('');
 
   const [reworking, setReworking] = useState(false);
   const [reworkReason, setReworkReason] = useState('');
-  const [reworkTo, setReworkTo] = useState('');
+  const [reworkTo, setReworkTo] = useState([]);
+  const [reworkDue, setReworkDue] = useState('');
+  const [editing, setEditing] = useState(false);
 
   async function load() {
     const r = await api.get(`/tasks/${taskId}`);
@@ -123,18 +128,31 @@ export default function TaskDetail({ taskId, onClose, onChanged }) {
     }
   }
 
+  async function loadAssignableUsers() {
+    // department roster, not just the first page — a large department must
+    // not make an operator impossible to select
+    return fetchAllPages(api, '/users', { departmentId: task.department?.id, isActive: true });
+  }
   async function openAssign() {
     setAssigning(true);
-    setAssignTo('');
-    const r = await api.get('/users', { params: { departmentId: task.department?.id, isActive: true, pageSize: 200 } });
-    setAssignUsers(r.data.items);
+    setReassignNote('');
+    setAssignTo((task.assignees || []).map((a) => a.userId));
+    setAssignUsers(await loadAssignableUsers());
+  }
+  function toggleAssignee(id) {
+    setAssignTo((list) => (list.includes(id) ? list.filter((x) => x !== id) : [...list, id]));
   }
   async function doAssign() {
-    if (!assignTo) { toast.error('Select an employee'); return; }
+    if (!assignTo.length) { toast.error('Select at least one employee'); return; }
     setBusy(true);
     try {
-      await api.post(`/tasks/${taskId}/assign`, { assignedToId: Number(assignTo) });
-      toast.success('Task assigned');
+      // full replacement: the server diffs additions/removals, preserves the
+      // completion ticks of operators who stay, and records the change
+      await api.post(`/tasks/${taskId}/assign`, {
+        assigneeIds: assignTo.map(Number),
+        notes: reassignNote.trim() || undefined,
+      });
+      toast.success('Task assignment updated');
       setAssigning(false);
       notifyChanged();
     } catch (err) {
@@ -146,15 +164,20 @@ export default function TaskDetail({ taskId, onClose, onChanged }) {
 
   async function openRework() {
     setReworking(true);
-    setReworkReason(''); setReworkTo('');
-    const r = await api.get('/users', { params: { departmentId: task.department?.id, isActive: true, pageSize: 200 } });
-    setAssignUsers(r.data.items);
+    setReworkReason(''); setReworkTo([]); setReworkDue('');
+    setAssignUsers(await loadAssignableUsers());
   }
   async function doRework() {
     if (!reworkReason.trim()) { toast.error('Reason is required'); return; }
     setBusy(true);
     try {
-      await api.post(`/tasks/${taskId}/rework`, { reworkReason: reworkReason.trim(), assignedToId: reworkTo ? Number(reworkTo) : null });
+      // Multi-assignee rework: the server creates the assignee rows too, so
+      // the selected operator(s) can actually tick the rework complete.
+      await api.post(`/tasks/${taskId}/rework`, {
+        reworkReason: reworkReason.trim(),
+        assigneeIds: reworkTo.map(Number),
+        dueDate: reworkDue || null,
+      });
       toast.success('Rework task created');
       setReworking(false);
       notifyChanged();
@@ -209,6 +232,9 @@ export default function TaskDetail({ taskId, onClose, onChanged }) {
   }
 
   const actions = [];
+  if (isManager && !['COMPLETED', 'CANCELLED', 'REJECTED'].includes(s)) {
+    actions.push(<ActionButton key="edit" icon={Pencil} label="Edit" onClick={() => setEditing(true)} />);
+  }
   if (s === 'NOT_STARTED' && isManager) actions.push(<ActionButton key="assign" icon={UserPlus} label="Assign" onClick={openAssign} variant="primary" />);
   if (s === 'ASSIGNED') {
     if (isAssignee) {
@@ -271,11 +297,36 @@ export default function TaskDetail({ taskId, onClose, onChanged }) {
 
         {assigning && (
           <div className="rounded-lg border border-brand-200 bg-brand-50 p-3 space-y-2">
-            <div className="text-xs font-semibold text-brand-800">Assign to</div>
-            <SearchableSelect value={assignTo} onChange={setAssignTo} options={assignUsers.map((u) => ({ value: u.id, label: u.name, subtitle: u.email }))} placeholder="Select employee…" />
+            <div className="text-xs font-semibold text-brand-800">Assign operators</div>
+            <div className="max-h-48 overflow-y-auto rounded-lg border border-brand-100 bg-white divide-y divide-slate-100">
+              {assignUsers.map((u) => {
+                const on = assignTo.includes(u.id);
+                return (
+                  <button
+                    key={u.id}
+                    type="button"
+                    onClick={() => toggleAssignee(u.id)}
+                    className="flex w-full items-center gap-2.5 px-3 py-2 text-left text-sm hover:bg-slate-50"
+                  >
+                    {on ? <CheckSquare className="w-4 h-4 text-brand-600 shrink-0" /> : <Square className="w-4 h-4 text-slate-300 shrink-0" />}
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-slate-700">{u.name}</span>
+                      <span className="block truncate text-[11px] text-slate-400">{u.email}</span>
+                    </span>
+                  </button>
+                );
+              })}
+              {!assignUsers.length && <div className="px-3 py-3 text-xs text-slate-400">No active employees in this department.</div>}
+            </div>
+            <input
+              className={styles.input}
+              placeholder="Reassignment note (optional)"
+              value={reassignNote}
+              onChange={(e) => setReassignNote(e.target.value)}
+            />
             <div className="flex gap-2 justify-end">
               <button type="button" className={styles.ghostBtn} onClick={() => setAssigning(false)}>Cancel</button>
-              <button type="button" className={styles.primaryBtn} onClick={doAssign} disabled={busy}>{busy && <Loader2 className="w-4 h-4 animate-spin" />} Assign</button>
+              <button type="button" className={styles.primaryBtn} onClick={doAssign} disabled={busy}>{busy && <Loader2 className="w-4 h-4 animate-spin" />} Save Assignment</button>
             </div>
           </div>
         )}
@@ -284,7 +335,23 @@ export default function TaskDetail({ taskId, onClose, onChanged }) {
           <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 space-y-2">
             <div className="text-xs font-semibold text-amber-800">Rework — new task linked to this one</div>
             <textarea className={styles.textarea} rows={2} placeholder="Reason (e.g. dimension out of tolerance)" value={reworkReason} onChange={(e) => setReworkReason(e.target.value)} />
-            <SearchableSelect value={reworkTo} onChange={setReworkTo} options={assignUsers.map((u) => ({ value: u.id, label: u.name }))} placeholder="Assign to… (optional)" />
+            <div className="max-h-40 overflow-y-auto rounded-lg border border-amber-100 bg-white divide-y divide-slate-100">
+              {assignUsers.map((u) => {
+                const on = reworkTo.includes(u.id);
+                return (
+                  <button
+                    key={u.id}
+                    type="button"
+                    onClick={() => setReworkTo((list) => (list.includes(u.id) ? list.filter((x) => x !== u.id) : [...list, u.id]))}
+                    className="flex w-full items-center gap-2.5 px-3 py-2 text-left text-sm hover:bg-slate-50"
+                  >
+                    {on ? <CheckSquare className="w-4 h-4 text-brand-600 shrink-0" /> : <Square className="w-4 h-4 text-slate-300 shrink-0" />}
+                    <span className="text-slate-700">{u.name}</span>
+                  </button>
+                );
+              })}
+            </div>
+            <input type="date" className={styles.input} aria-label="Rework due date" value={reworkDue} onChange={(e) => setReworkDue(e.target.value)} />
             <div className="flex gap-2 justify-end">
               <button type="button" className={styles.ghostBtn} onClick={() => setReworking(false)}>Cancel</button>
               <button type="button" className={styles.primaryBtn} onClick={doRework} disabled={busy}>{busy && <Loader2 className="w-4 h-4 animate-spin" />} Create Rework Task</button>
@@ -402,6 +469,12 @@ export default function TaskDetail({ taskId, onClose, onChanged }) {
         )}
         {tab === 'Activity' && <ActivityTimeline endpoint={`/tasks/${taskId}/activity`} />}
       </div>
+      <TaskFormModal
+        open={editing}
+        task={task}
+        onClose={() => setEditing(false)}
+        onSaved={() => { setEditing(false); notifyChanged(); }}
+      />
     </Modal>
   );
 }
