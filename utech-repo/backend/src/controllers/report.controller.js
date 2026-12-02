@@ -4,6 +4,7 @@ const prisma = require('../config/prisma');
 const dayjs = require('dayjs');
 const { audit } = require('../utils/audit');
 const { dateRangeFilter } = require('../utils/dates');
+const HttpError = require('../utils/httpError');
 
 // Every export is capped so one click cannot pull an unbounded table into
 // memory / into an e-mail. The cap is explicit: fetch one row more than the
@@ -35,6 +36,13 @@ async function send(res, rows, sheet, name, { truncated = false, limit = EXPORT_
 
 async function invoices(req, res) {
   const where = {};
+  // Fail closed: an invalid customer ID must never silently export all invoices.
+  if (req.query.partyId !== undefined) {
+    const raw = String(req.query.partyId);
+    const id = Number(raw);
+    if (!/^[1-9]\d*$/.test(raw) || !Number.isSafeInteger(id)) throw new HttpError(400, 'Invalid party ID');
+    where.partyId = id;
+  }
   const dateRange = dateRangeFilter(req.query.from, req.query.to);
   if (dateRange) where.date = dateRange;
   if (req.query.status) where.status = req.query.status;
@@ -61,7 +69,7 @@ async function invoices(req, res) {
     Balance: Number(r.total) - Number(r.amountPaid),
   }));
 
-  await audit(req, 'export', 'Invoice', null, { count: rows.length, truncated });
+  await audit(req, 'export', 'Invoice', null, { count: rows.length, truncated, partyId: where.partyId || null });
   await send(res, data, 'Invoices', 'invoices', { truncated });
 }
 
