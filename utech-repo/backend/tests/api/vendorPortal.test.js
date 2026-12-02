@@ -188,6 +188,22 @@ describe('EWB bulk JSON download', () => {
 });
 
 describe('staff-side party scorecard', () => {
+  it('denies customer-only readers access to vendor purchase metrics', async () => {
+    token = signInAs(makeUser({ role: 'Customer Clerk', permissions: ['customerParty.read'] }));
+    getDb().when('party.findUnique', { id: MY_PARTY, type: 'BOTH' });
+    const res = await auth(request(app).get(`/api/parties/${MY_PARTY}/scorecard`));
+    expect(res.status).toBe(403);
+    expect(getDb().calls('purchaseOrder.findMany')).toHaveLength(0);
+  });
+
+  it('refuses scorecards for customer-only parties', async () => {
+    token = signInAs(makeUser({ role: 'Buyer', permissions: ['vendorParty.read'] }));
+    getDb().when('party.findUnique', { id: MY_PARTY, type: 'CUSTOMER' });
+    const res = await auth(request(app).get(`/api/parties/${MY_PARTY}/scorecard`));
+    expect(res.status).toBe(404);
+    expect(getDb().calls('purchaseOrder.findMany')).toHaveLength(0);
+  });
+
   it('requires a party-read permission and returns the same card', async () => {
     token = signInAs(makeUser({ id: 1, role: 'SUPERADMIN' }));
     getDb().when('party.findUnique', { id: MY_PARTY, name: 'XYZ Traders', code: 'P-0003', type: 'VENDOR' });

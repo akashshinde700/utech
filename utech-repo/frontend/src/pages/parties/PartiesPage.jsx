@@ -26,9 +26,7 @@ export default function PartiesPage() {
   const setType = (t) => setSearchParams(t ? { type: t } : {}, { replace: true });
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState('');
-  // deactivated parties are soft-deleted (isActive=false) but still listed —
-  // this filter + the row badge make their state visible. The backend list
-  // endpoint has no ?isActive filter, so this filters the loaded rows client-side.
+  // Filter at the API so totals and pagination include all matching parties.
   const [statusFilter, setStatusFilter] = useState('all');
   const [loading, setLoading] = useState(false);
   const [data, setData] = useState({ items: [], pagination: null });
@@ -38,7 +36,7 @@ export default function PartiesPage() {
   async function load() {
     setLoading(true);
     try {
-      const { data } = await api.get('/parties', { params: { page, q: search, type: type || undefined } });
+      const { data } = await api.get('/parties', { params: { page, q: search, type: type || undefined, isActive: statusFilter === 'all' ? undefined : String(statusFilter === 'active') } });
       setData(data);
     } catch (err) {
       console.error(err);
@@ -48,11 +46,9 @@ export default function PartiesPage() {
     }
   }
   // search is applied on Enter (not per keystroke) — keep the effect scoped to page/type
-  useEffect(() => { load(); /* eslint-disable-line react-hooks/exhaustive-deps */ }, [page, type]);
+  useEffect(() => { load(); /* eslint-disable-line react-hooks/exhaustive-deps */ }, [page, type, statusFilter]);
 
-  const visibleRows = data.items.filter((r) =>
-    statusFilter === 'all' || (statusFilter === 'active' ? r.isActive !== false : r.isActive === false)
-  );
+  const visibleRows = data.items;
   const pristine = !search && !type && statusFilter === 'all';
 
   async function deactivate() {
@@ -100,7 +96,7 @@ export default function PartiesPage() {
           {readable.includes('VENDOR') && <option value="VENDOR">Vendors</option>}
           {readable.length > 1 && <option value="BOTH">Both</option>}
         </select>
-        <select className={`${styles.input} max-w-[150px]`} value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} aria-label="Filter by status">
+        <select className={`${styles.input} max-w-[150px]`} value={statusFilter} onChange={(e) => { setStatusFilter(e.target.value); setPage(1); }} aria-label="Filter by status">
           <option value="all">All parties</option>
           <option value="active">Active</option>
           <option value="inactive">Inactive</option>
@@ -123,7 +119,7 @@ export default function PartiesPage() {
       ) : (
         <DataTable
           loading={loading}
-          onRowClick={(r) => navigate(`/parties/${r.id}`)}
+          onRowClick={(r) => navigate(`/parties/${r.id}/overview`)}
           rows={visibleRows}
           columns={[
             { key: 'code', title: 'Code', width: 100 },

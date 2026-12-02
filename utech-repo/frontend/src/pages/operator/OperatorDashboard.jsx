@@ -5,11 +5,14 @@ import api from '../../lib/api';
 import PageHeader from '../../components/ui/PageHeader';
 import Badge from '../../components/ui/Badge';
 import EmptyState from '../../components/ui/EmptyState';
+import Pagination from '../../components/ui/Pagination';
 import { date, datetime } from '../../lib/format';
 
 export default function OperatorDashboard() {
   const navigate = useNavigate();
   const [items, setItems] = useState([]);
+  const [page, setPage] = useState(1);
+  const [pagination, setPagination] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [reloadKey, setReloadKey] = useState(0);
@@ -18,14 +21,14 @@ export default function OperatorDashboard() {
     let cancelled = false;
     setLoading(true);
     setError(null);
-    api.get('/jobcards', { params: { pageSize: 100 } })
-      .then((r) => { if (!cancelled) setItems(r.data.items || []); })
+    api.get('/jobcards', { params: { page, pageSize: 20 } })
+      .then((r) => { if (!cancelled) { setItems(r.data.items || []); setPagination(r.data.pagination || null); } })
       // a failed fetch used to fall through to the empty state, so an operator
       // whose request errored was told they had no work assigned
       .catch((e) => { if (!cancelled) setError(e?.response?.data?.message || 'Could not load your projects'); })
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
-  }, [reloadKey]);
+  }, [reloadKey, page]);
 
   if (loading) {
     // skeleton mirrors the card grid so the layout doesn't jump when data lands
@@ -111,6 +114,7 @@ export default function OperatorDashboard() {
           ))}
         </div>
       )}
+      {!error && pagination && <Pagination pagination={pagination} onPage={setPage} itemLabel="projects" />}
     </div>
   );
 }

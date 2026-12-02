@@ -13,7 +13,8 @@ router.get('/', requirePermission('customerParty.read', 'vendorParty.read'), ah(
 router.get('/lookup/ifsc/:code', ah(ctrl.ifscLookup));
 router.get('/lookup/gstin/:gstin', ah(ctrl.gstinLookup));
 router.get('/:id', requirePermission('customerParty.read', 'vendorParty.read'), ah(ctrl.get));
-router.get('/:id/scorecard', requirePermission('customerParty.read', 'vendorParty.read'), ah(ctrl.scorecard));
+// Vendor purchase metrics require vendor access even for a BOTH party.
+router.get('/:id/scorecard', requirePermission('vendorParty.read'), ah(ctrl.scorecard));
 router.get('/:id/ledger', requirePermission('customerParty.read', 'vendorParty.read'), ah(ctrl.ledger));
 router.post('/', requirePermission('customerParty.create', 'vendorParty.create'), validate(createPartySchema), ah(ctrl.create));
 router.put('/:id', requirePermission('customerParty.update', 'vendorParty.update'), validate(updatePartySchema), ah(ctrl.update));

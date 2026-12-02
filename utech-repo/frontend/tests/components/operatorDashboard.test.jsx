@@ -31,6 +31,19 @@ describe('OperatorDashboard', () => {
     expect(screen.queryByText(/No projects assigned/)).not.toBeInTheDocument();
   });
 
+  it('allows navigation to subsequent project pages', async () => {
+    const api = globalThis.__apiMock.get;
+    api.mockImplementation((_url, { params }) => Promise.resolve({ data: {
+      items: [{ id: params.page, number: `JC-${params.page}`, status: 'IN_PROGRESS' }],
+      pagination: { page: params.page, pageSize: 20, total: 21, totalPages: 2 },
+    } }));
+    renderDashboard();
+    expect((await screen.findAllByText('JC-1')).length).toBeGreaterThan(0);
+    await userEvent.click(screen.getByRole('button', { name: 'Next page' }));
+    expect((await screen.findAllByText('JC-2')).length).toBeGreaterThan(0);
+    expect(api).toHaveBeenLastCalledWith('/jobcards', { params: { page: 2, pageSize: 20 } });
+  });
+
   it('AUD-105: a failed request shows an error with a retry, not the empty state', async () => {
     globalThis.__apiMock.get.mockRejectedValue({ response: { data: { message: 'Database unreachable' } } });
     renderDashboard();

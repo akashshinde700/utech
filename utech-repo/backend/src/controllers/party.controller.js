@@ -24,6 +24,8 @@ async function list(req, res) {
     'createdAt', 'name', 'code',
   ]);
   const where = {};
+  if (req.query.isActive === 'true') where.isActive = true;
+  else if (req.query.isActive === 'false') where.isActive = false;
   // A party saved as BOTH is a customer *and* a vendor, so a ?type=VENDOR
   // filter has to match it too — otherwise every vendor dropdown in the app
   // (purchase order, GRN, jobwork, purchase return) silently hides them.
@@ -158,6 +160,8 @@ async function scorecard(req, res) {
   const id = parseInt(req.params.id, 10);
   const party = await prisma.party.findUnique({ where: { id }, select: { id: true, name: true, code: true, type: true } });
   if (!party) throw new HttpError(404, 'Party not found');
+  if (!['VENDOR', 'BOTH'].includes(party.type)) throw new HttpError(404, 'Vendor not found');
+  assertPartyType(req, 'read', party.type);
   const card = await require('../services/vendorScorecard').buildScorecard(prisma, id);
   res.json({ party, ...card });
 }

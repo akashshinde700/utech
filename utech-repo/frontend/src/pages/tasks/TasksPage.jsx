@@ -92,9 +92,13 @@ export default function TasksPage() {
   useEffect(() => { loadDashboard(); }, []);
   useEffect(() => {
     // all option lists come from the database, not a hardcoded array
-    fetchAllPages(api, '/processes', { isActive: true }).then(setProcesses).catch(() => setProcesses([]));
-    fetchAllPages(api, '/users', { isActive: true }).then(setUsers).catch(() => setUsers([]));
-  }, []);
+    if (hasPermission(user, 'process.read')) {
+      fetchAllPages(api, '/processes', { isActive: true }).then(setProcesses).catch(() => setProcesses([]));
+    }
+    if (hasPermission(user, 'user.read')) {
+      fetchAllPages(api, '/users', { isActive: true }).then(setUsers).catch(() => setUsers([]));
+    }
+  }, [user]);
 
   const stageOptions = useMemo(() => {
     const stages = [...new Set(processes.map((p) => p.stage).filter(Boolean))];

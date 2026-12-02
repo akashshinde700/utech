@@ -44,6 +44,7 @@ const UsersPage = lazyPage(() => import('./pages/users/UsersPage.jsx'));
 const RolesPage = lazyPage(() => import('./pages/roles/RolesPage.jsx'));
 const PartiesPage = lazyPage(() => import('./pages/parties/PartiesPage.jsx'));
 const PartyForm = lazyPage(() => import('./pages/parties/PartyForm.jsx'));
+const PartyOverview = lazyPage(() => import('./pages/parties/PartyOverview.jsx'));
 const ItemsPage = lazyPage(() => import('./pages/items/ItemsPage.jsx'));
 const ItemForm = lazyPage(() => import('./pages/items/ItemForm.jsx'));
 const InvoicesPage = lazyPage(() => import('./pages/invoices/InvoicesPage.jsx'));
@@ -206,6 +207,7 @@ export default function App() {
         <Route path="parties" element={<PartiesPage />} />
         <Route path="parties/new" element={<PartyForm />} />
         <Route path="parties/:id" element={<PartyForm />} />
+        <Route path="parties/:id/overview" element={<PartyOverview />} />
 
         <Route path="items" element={<ItemsPage />} />
         <Route path="items/new" element={<ItemForm />} />
