@@ -306,6 +306,13 @@ async function create(req, res) {
 
   const ids = requestedAssigneeIds(req.body);
   for (const uid of ids) await assertDepartmentUser(departmentId, uid, 'Assigned operator');
+  if (rest.dependsOnOperationId) {
+    const dep = await prisma.jobcardOperation.findUnique({
+      where: { id: rest.dependsOnOperationId }, select: { id: true, jobcardId: true },
+    });
+    if (!dep) throw new HttpError(400, 'Dependency task not found');
+    if (dep.jobcardId !== rest.jobcardId) throw new HttpError(400, 'Dependency must belong to the same project');
+  }
 
   if (parentOperationId) {
     const parent = await loadTask(parentOperationId);
@@ -413,6 +420,17 @@ async function update(req, res) {
   }
   const data = { ...rest };
   if (departmentId !== undefined) data.departmentId = departmentId;
+  // dependency is informational, but it must point at a real task on the same
+  // project and never at itself — otherwise the detail page shows a phantom
+  // cross-project or circular dependency
+  if (rest.dependsOnOperationId) {
+    if (rest.dependsOnOperationId === id) throw new HttpError(400, 'A task cannot depend on itself');
+    const dep = await prisma.jobcardOperation.findUnique({
+      where: { id: rest.dependsOnOperationId }, select: { id: true, jobcardId: true },
+    });
+    if (!dep) throw new HttpError(400, 'Dependency task not found');
+    if (dep.jobcardId !== existing.jobcardId) throw new HttpError(400, 'Dependency must belong to the same project');
+  }
   const processChanged = rest.processId !== undefined && (rest.processId || null) !== existing.processId;
   const deptChanged = departmentId !== undefined && departmentId !== existing.departmentId;
   if (processChanged || deptChanged) {
@@ -780,7 +798,13 @@ async function rework(req, res) {
     throw new HttpError(400, 'Rework can only be created from a completed task');
   }
   const { reworkReason, assignedToId, dueDate, priority } = req.body;
-  if (assignedToId) await assertDepartmentUser(original.departmentId, assignedToId, 'Assigned To');
+  // Accept either the legacy single assignee or a full operator list. The
+  // assignee table is authoritative for `canTick`/my-completion; setting only
+  // the denormalized assignedToId left the rework task untickable by the
+  // operator it was assigned to.
+  const ids = requestedAssigneeIds(req.body);
+  if (assignedToId && !ids.includes(assignedToId)) ids.push(assignedToId);
+  for (const uid of ids) await assertDepartmentUser(original.departmentId, uid, 'Assigned To');
 
   const task = await prisma.jobcardOperation.create({
     data: {
@@ -791,26 +815,24 @@ async function rework(req, res) {
       title: `Rework: ${original.title || original.process?.name || 'Task'}`,
       parentOperationId: original.id,
       reworkReason,
-      assignedToId: assignedToId || null,
-      assignedById: assignedToId ? req.user.id : null,
+      assignedToId: ids[0] || null,
+      assignedById: ids.length ? req.user.id : null,
       createdById: req.user.id,
       priority: priority || 'HIGH',
       dueDate: dueDate || null,
-      status: assignedToId ? 'ASSIGNED' : 'NOT_STARTED',
+      status: ids.length ? 'ASSIGNED' : 'NOT_STARTED',
+      assignees: { create: ids.map((userId) => ({ userId, assignedById: req.user.id })) },
     },
     include: TASK_INCLUDE,
   });
-  await audit(req, 'rework', 'JobcardOperation', task.id, { parentOperationId: original.id, reworkReason });
-  if (assignedToId) {
-    await prisma.notification.create({
-      data: {
-        userId: assignedToId, type: 'TASK_ASSIGNED',
-        title: `Rework task assigned: ${task.title}`,
-        body: reworkReason,
-        refType: 'JOBCARD_OPERATION', refId: task.id,
-      },
-    }).catch(() => {});
-  }
+  await audit(req, 'rework', 'JobcardOperation', task.id, {
+    parentOperationId: original.id, reworkReason, assigneeIds: ids,
+  });
+  await notifyAssignees(
+    task, ids,
+    `Rework task assigned: ${task.title}`,
+    reworkReason,
+  );
   res.status(201).json(withComputed(task, req.user.id));
 }
 
