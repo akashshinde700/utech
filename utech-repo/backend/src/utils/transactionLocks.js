@@ -10,8 +10,12 @@ async function lockVendorWorkOrder(tx, id) {
   await tx.$queryRaw`SELECT \`id\` FROM \`VendorWorkOrder\` WHERE \`id\` = ${id} FOR UPDATE`;
 }
 
+async function lockProductionBatch(tx, id) {
+  await tx.$queryRaw`SELECT \`id\` FROM \`ProductionBatch\` WHERE \`id\` = ${id} FOR UPDATE`;
+}
+
 async function lockJobcard(tx, id) {
   await tx.$queryRaw`SELECT \`id\` FROM \`Jobcard\` WHERE \`id\` = ${id} FOR UPDATE`;
 }
 
-module.exports = { lockChallan, lockVendorWorkOrder, lockJobcard };
+module.exports = { lockChallan, lockVendorWorkOrder, lockJobcard, lockProductionBatch };

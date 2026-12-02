@@ -1,5 +1,6 @@
 'use strict';
 const HttpError = require('../utils/httpError');
+const { lockJobcard } = require('../utils/transactionLocks');
 
 // MFG-04 / MFG-05 — production output is owned by the production batches.
 //
@@ -11,6 +12,9 @@ const SCRAP_ITEM_CODE = 'SCRAP';
 
 async function syncJobcardOutput(tx, jobcardId) {
   if (!jobcardId) return null;
+  // Different batches on the same job card must serialize their aggregation.
+  // Callers use ReadCommitted so the second aggregate sees the first commit.
+  await lockJobcard(tx, jobcardId);
   const agg = await tx.productionBatch.aggregate({
     where: { jobcardId, status: 'COMPLETED' },
     _sum: { qtyProduced: true, qtyRejected: true },

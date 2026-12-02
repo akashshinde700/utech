@@ -4,6 +4,7 @@ const HttpError = require('../utils/httpError');
 const { audit } = require('../utils/audit');
 const env = require('../config/env');
 const dayjs = require('dayjs');
+const net = require('node:net');
 const { localDayStart } = require('../utils/dates');
 const {
   envelope, ledgerXml, stockItemXml, voucherXml,
@@ -56,14 +57,13 @@ function tallyLedgerConfig() {
 function isPrivateLanHost(hostname) {
   const h = String(hostname || '').toLowerCase();
   if (h === 'localhost' || h.endsWith('.localhost') || h.endsWith('.local')) return true;
-  if (/^127\./.test(h)) return true;
-  if (/^10\./.test(h)) return true;
-  if (/^192\.168\./.test(h)) return true;
-  const m = h.match(/^172\.(\d+)\./);
-  if (m) {
-    const second = parseInt(m[1], 10);
-    if (second >= 16 && second <= 31) return true;
-  }
+  // Prefixes alone are not enough: "10.attacker.example" is a public DNS
+  // hostname, not a private IPv4 address.
+  if (net.isIP(h) !== 4) return false;
+  const parts = h.split('.').map(Number);
+  if (parts[0] === 127 || parts[0] === 10) return true;
+  if (parts[0] === 192 && parts[1] === 168) return true;
+  if (parts[0] === 172 && parts[1] >= 16 && parts[1] <= 31) return true;
   return false;
 }
 
@@ -183,10 +183,19 @@ async function syncToTally(req, res) {
       maxBodyLength: MAX_XML_BYTES,
     });
 
+    // Tally can return HTTP 200 even when an import failed. Do not report
+    // success when its response explicitly contains errors. Unknown response
+    // formats still need manual reconciliation in Tally.
+    const reply = typeof response.data === 'string' ? response.data : '';
+    if (/<LINEERROR(?:\s[^>]*)?>\s*[^<\s][\s\S]*?<\/LINEERROR\s*>/i.test(reply) ||
+        /<ERRORS(?:\s[^>]*)?>\s*0*[1-9]\d*\s*<\/ERRORS\s*>/i.test(reply)) {
+      throw new HttpError(502, 'Tally reported import errors. Review the Tally import log before retrying.');
+    }
+
     await audit(req, 'tallySync', 'Manual', null, { endpoint: tallyEndpoint, version, success: true });
     res.json({
       success: true,
-      message: 'Data synced to Tally',
+      message: 'Tally responded. Verify the import results in Tally.',
       version: config.name,
       endpoint: tallyEndpoint,
       tallyResponse: response.data,

@@ -113,6 +113,11 @@ Send the XML produced by one of the export endpoints as the `data` string:
 }
 ```
 
+An HTTP success alone is not proof of a successful import. The sync endpoint
+rejects responses with explicit Tally `LINEERROR` or nonzero `ERRORS`, but
+other response formats still need to be checked in Tally. The sync response
+asks the operator to verify the import results.
+
 Imports are not idempotent: importing the same voucher twice can create
 duplicate entries in Tally. Export a period once, check it in Tally, and keep a
 record of what was imported.
