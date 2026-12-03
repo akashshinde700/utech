@@ -49,7 +49,11 @@ async function shot(page, slug, title, caption, opts = {}) {
   });
   await page.waitForTimeout(150);
   if (opts.annotate) await annotate(page, opts.annotate);
-  await page.screenshot({ path: path.join(SHOTS_DIR, file), fullPage: opts.fullPage ?? true });
+  await page.screenshot({
+    path: path.join(SHOTS_DIR, file),
+    fullPage: opts.fullPage ?? true,
+    timeout: 30_000,
+  });
   if (opts.annotate) await clearAnnotations(page);
   manifest.push({ step, file, title, caption });
   return file;
@@ -581,8 +585,9 @@ test('capture the Hinglish user-guide screenshots', async ({ page }) => {
   await page.getByRole('button', { name: /Search pages and actions \(Ctrl or Command Shift K\)/ }).first().click();
   await page.getByLabel('Search pages and actions', { exact: true }).fill('invoice');
   await page.waitForTimeout(900);
-  await shot(page, 'global-search', 'Global search (Ctrl + K)', 'Kisi bhi page ka naam ya action type karke seedha wahan pahunch sakte hain — jaise "invoice" likhne par invoice, naya invoice aur dispatch ke options milte hain. Shortcut: Ctrl + K.', {
+  await shot(page, 'global-search', 'Global search (Ctrl + Shift + K)', 'Kisi bhi page ka naam ya action type karke seedha wahan pahunch sakte hain — jaise "invoice" likhne par invoice, naya invoice aur dispatch ke options milte hain. Shortcut: Ctrl + Shift + K.', {
     annotate: [{ selector: '[role="dialog"], header', label: '1' }],
+    fullPage: false,
   });
   await page.keyboard.press('Escape');
 

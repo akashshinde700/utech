@@ -48,7 +48,8 @@ async function advance(page, label, scope = null) {
 // operator: My Tasks -> Accept -> Start -> Mark my part done
 async function operatorCompletes(page, email, taskTitle) {
   await login(page, email, PASSWORD);
-  await page.goto('/my-tasks');
+  await page.goto('/my-tasks', { waitUntil: 'networkidle' });
+  await expect(page.getByRole('heading', { name: 'My Tasks' })).toBeVisible({ timeout: 30000 });
   // desktop table and mobile card both exist in the DOM; use the visible row
   const row = page.getByRole('row').filter({ hasText: taskTitle }).first();
   await expect(row).toBeVisible({ timeout: 15000 });
@@ -95,6 +96,7 @@ async function createTaskViaUi(page, { jobcardNumber, processName, title, operat
 
 test.describe.serial('Task Progress dynamic CRUD + rework lifecycle', () => {
   let admin;
+  let manager;
   let head;
   let op1;
   let op2;
@@ -118,10 +120,15 @@ test.describe.serial('Task Progress dynamic CRUD + rework lifecycle', () => {
     const roleList = roles.items || roles;
     const deptList = depts.items || depts;
     fab = deptList.find((d) => d.name === 'Fabrication');
+    const managerRole = roleList.find((r) => r.name === 'MANAGER');
     const headRole = roleList.find((r) => r.name === 'Department Head');
     const operatorRole = roleList.find((r) => r.name === 'OPERATOR');
-    expect(fab && headRole && operatorRole, 'seeded roles/departments').toBeTruthy();
+    expect(fab && managerRole && headRole && operatorRole, 'seeded roles/departments').toBeTruthy();
 
+    manager = await api(page, admin, 'POST', '/api/users', {
+      name: uniq('Manager'), email: `manager.${stamp}@demo.utech`, password: PASSWORD,
+      roleId: managerRole.id,
+    }, 201);
     head = await api(page, admin, 'POST', '/api/users', {
       name: uniq('Head'), email: `head.${stamp}@demo.utech`, password: PASSWORD,
       roleId: headRole.id, departmentId: fab.id,
@@ -294,13 +301,14 @@ test.describe.serial('Task Progress dynamic CRUD + rework lifecycle', () => {
     const list = await api(page, admin, 'GET', `/api/tasks?pageSize=100&jobcardId=${approvalJobcard.id}&q=${encodeURIComponent(approvalTitle)}`);
     const approvalTask = (list.items || []).find((t) => t.title === approvalTitle);
     expect(approvalTask?.requiresApproval).toBe(true);
+    expect(approvalTask?.assignees.map((a) => a.userId).sort()).toEqual([op1.id, op2.id].sort());
 
     await operatorCompletes(page, op1.email, approvalTitle);
     await operatorCompletes(page, op2.email, approvalTitle);
     const submitted = await api(page, admin, 'GET', `/api/tasks/${approvalTask.id}`);
     expect(submitted.status).toBe('SUBMITTED');
 
-    await login(page, head.email, PASSWORD);
+    await login(page, manager.email, PASSWORD);
     await page.goto('/tasks');
     await page.getByText(approvalTitle).first().click();
     const dialog = page.getByRole('dialog');

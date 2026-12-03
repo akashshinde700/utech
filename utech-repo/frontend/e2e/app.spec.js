@@ -24,50 +24,43 @@ test('U-Tech Smart Manufacturing ERP — Full End-to-End Verification', async ({
   await page.waitForURL('**/');
   await expect(page.locator('main')).toContainText(/Dashboard|Overview|Revenue|Jobcard/i);
 
-  // 2. Navigate across all core ERP modules
+  // 2. Visit every static module and create-form route from App.jsx. Dynamic
+  // detail routes are exercised by the workflow specs that create real IDs.
   const routes = [
     '/',
-    '/parties',
-    '/items',
-    '/boms',
-    '/quotations',
-    '/jobcards',
+    '/users', '/roles', '/departments', '/department-subcategories',
     '/assignments',
-    '/my-tasks',
-    '/tasks',
-    '/processes',
-    '/machines',
-    '/production',
-    '/production/batches',
-    '/production/batches/new',
-    '/production/shifts',
-    '/invoices',
-    '/sales-returns',
-    '/back-orders',
-    '/purchase-orders',
-    '/grns',
-    '/purchase-returns',
-    '/stock',
-    '/customer-material',
-    '/jobwork',
-    '/vendor-work-orders',
-    '/dispatch',
-    '/quality',
-    '/projects',
+    '/parties', '/parties/new?type=CUSTOMER', '/parties/new?type=VENDOR',
+    '/items', '/items/new', '/metal-calculator',
+    '/machines', '/machines/new',
+    '/quotations', '/quotations/new?type=CUSTOMER', '/quotations/new?type=VENDOR',
+    '/invoices', '/invoices/new',
+    '/jobcards', '/jobcards/new',
+    '/tasks', '/my-tasks', '/processes',
+    '/jobwork', '/jobwork/new',
+    '/dispatch', '/dispatch/new',
     '/expenses',
-    '/reports',
-    '/analytics/sales',
-    '/analytics/production',
-    '/analytics/inventory',
-    '/users',
-    '/roles',
-    '/departments',
-    '/department-subcategories',
+    '/purchase-orders', '/purchase-orders/new', '/purchase-orders/suggestions',
+    '/grns', '/grns/new',
+    '/quality', '/projects',
+    '/sales-returns', '/sales-returns/new',
+    '/purchase-returns', '/purchase-returns/new',
+    '/back-orders', '/back-orders/new',
+    '/production', '/production/plan', '/production/batches', '/production/batches/new', '/production/shifts', '/shifts',
+    '/boms', '/boms/new',
+    '/customer-material', '/customer-material/new',
+    '/vendor-work-orders', '/vendor-work-orders/new',
+    '/stock',
+    '/reports', '/receivables-aging', '/gst-returns', '/emails',
+    '/analytics/sales', '/analytics/production', '/analytics/inventory', '/analytics/inventory-abc',
   ];
 
   for (const r of routes) {
     await page.goto(r);
     await expect(page.locator('main')).toBeVisible();
+    await expect(page.getByText('Loading page', { exact: true })).toHaveCount(0, { timeout: 20000 });
+    await expect(page.getByText('Page not found', { exact: true })).toHaveCount(0);
+    await expect(page.getByText('This page could not be loaded', { exact: true })).toHaveCount(0);
   }
 
   // 3. Empty-line validation guards on Quotation, BackOrder, and BOM forms
