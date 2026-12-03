@@ -44,7 +44,7 @@ async function getScrapItem(tx) {
 // Rejected pieces consumed material but never entered finished stock, so the
 // finished item's balance is already right — what was missing is the scrap
 // itself. Book it in against the scrap item.
-async function postScrapWriteOff(tx, stockService, { batch, qtyRejected, date }) {
+async function postScrapWriteOff(tx, stockService, { batch, qtyRejected, date, req }) {
   const qty = Number(qtyRejected || 0);
   if (!(qty > 0)) return null;
   const scrap = await getScrapItem(tx);
@@ -56,7 +56,7 @@ async function postScrapWriteOff(tx, stockService, { batch, qtyRejected, date })
     refId: batch.id,
     qtyIn: qty,
     notes: `Scrap from production batch ${batch.number}` + (batch.item ? ` (${batch.item.name})` : ''),
-    skipAudit: true,
+    req, skipAudit: true,
   });
   return scrap;
 }

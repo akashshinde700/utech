@@ -185,6 +185,7 @@ describe('uploaded business documents cannot bypass authorization', () => {
 
   it('still permits an authorized document download via its checked API', async () => {
     getDb().when('attachment.findUnique', { id: 22, refType: 'INVOICE', refId: 3, filename: 'document.png', storedName: fileName });
+    getDb().when('invoice.findUnique', { id: 3, partyId: 1 });
     const res = await auth(request(app).get('/api/attachments/file/22'));
     expect(res.status).toBe(200);
     expect(res.headers['content-disposition']).toMatch(/attachment/);

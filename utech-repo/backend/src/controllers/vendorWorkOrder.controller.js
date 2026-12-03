@@ -282,7 +282,7 @@ async function send(req, res) {
         await stockService.moveCompanyStock({
           tx, itemId: l.itemId, date: when,
           refType: 'JOBWORK_OUT', refId: challan.id, qtyOut: l.qtySent,
-          notes: `Vendor work order ${vwo.number}`, skipAudit: true,
+          notes: `Vendor work order ${vwo.number}`, req, skipAudit: true,
         });
       }
     }
@@ -499,7 +499,7 @@ async function cancel(req, res) {
           if (open <= 0 || !l.itemId) continue;
           await stockService.moveCompanyStock({
             tx, itemId: l.itemId, refType: 'JOBWORK_CANCEL', refId: challan.id, qtyIn: open,
-            notes: `Vendor work order ${vwo.number} cancelled`, skipAudit: true,
+            notes: `Vendor work order ${vwo.number} cancelled`, req, skipAudit: true,
           });
         }
         await tx.jobworkChallan.update({ where: { id: challan.id }, data: { status: 'CANCELLED' } });

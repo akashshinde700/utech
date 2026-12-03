@@ -4,6 +4,7 @@ const HttpError = require('../utils/httpError');
 const { parseListQuery, paginated } = require('../utils/pagination');
 const { audit } = require('../utils/audit');
 const { hasAssignmentAccess } = require('../utils/jobcardAccess');
+const { assertTaskAccess, isAssigneeOf } = require('../utils/taskAccess');
 
 // Task Progress / Task Assignment module — the "task" here is a JobcardOperation
 // row (see schema.prisma). Reuses Jobcard (=project/work-order context),
@@ -52,13 +53,6 @@ function withComputed(t, userId = null) {
   };
 }
 
-// True when `userId` is on the hook for this task — either as the (legacy,
-// kept-in-sync) primary assignee or as one of the multi-operator assignees.
-function isAssigneeOf(task, userId) {
-  if (task.assignedToId === userId) return true;
-  return (task.assignees || []).some((a) => a.userId === userId);
-}
-
 // Normalizes the assignee list a client may send as `assigneeIds` (new,
 // multi-operator) or `assignedToId` (existing single-assignee callers).
 function requestedAssigneeIds(body) {
@@ -79,19 +73,6 @@ function scopeWhere(req) {
     return { OR: [{ assignedToId: req.user.id }, { assignees: { some: { userId: req.user.id } } }] };
   }
   return {};
-}
-
-async function assertTaskAccess(req, task) {
-  if (req.user.role === 'SUPERADMIN') return;
-  if (req.user.scopeToDepartment) {
-    if (task.departmentId !== req.user.departmentId) throw new HttpError(403, 'This task is outside your department');
-    return;
-  }
-  if (req.user.role === 'OPERATOR') {
-    if (!isAssigneeOf(task, req.user.id)) throw new HttpError(403, 'This task is not assigned to you');
-    return;
-  }
-  // unscoped roles with task.update/task.read (Admin, Manager, Project Engineer) fall through
 }
 
 async function loadTask(id) {
@@ -153,7 +134,7 @@ async function list(req, res) {
 async function get(req, res) {
   const id = parseInt(req.params.id, 10);
   const t = await loadTask(id);
-  await assertTaskAccess(req, t);
+  await assertTaskAccess(req.user, t);
   res.json(withComputed(t, req.user.id));
 }
 
@@ -196,31 +177,59 @@ async function dashboard(req, res) {
 // Per-employee workload — shown before assigning so a Department Head doesn't
 // overload one person.
 async function workload(req, res) {
-  const departmentId = req.query.departmentId
-    ? parseInt(req.query.departmentId, 10)
-    : req.user.scopeToDepartment ? req.user.departmentId : null;
+  const requestedDepartmentId = req.query.departmentId ? Number(req.query.departmentId) : null;
+  if (requestedDepartmentId != null && (!Number.isSafeInteger(requestedDepartmentId) || requestedDepartmentId < 1)) {
+    throw new HttpError(400, 'Invalid department ID');
+  }
+  let departmentId = requestedDepartmentId;
+  if (req.user.scopeToDepartment) {
+    if (req.user.departmentId == null) throw new HttpError(403, 'Your account is not assigned to a department');
+    if (requestedDepartmentId != null && requestedDepartmentId !== req.user.departmentId) {
+      throw new HttpError(403, 'You can only view workload in your department');
+    }
+    departmentId = req.user.departmentId;
+  }
+
   const userWhere = { isActive: true };
-  if (departmentId) userWhere.departmentId = departmentId;
+  if (departmentId != null) userWhere.departmentId = departmentId;
 
   const users = await prisma.user.findMany({
     where: userWhere,
     select: { id: true, name: true, email: true, departmentId: true, role: { select: { name: true } } },
     orderBy: { name: 'asc' },
   });
-  const tasks = await prisma.jobcardOperation.findMany({
-    where: { assignedToId: { in: users.map((u) => u.id) } },
-    select: { assignedToId: true, status: true, dueDate: true },
-  });
+  const userIds = users.map((user) => user.id);
+  const tasks = userIds.length ? await prisma.jobcardOperation.findMany({
+    where: {
+      ...(departmentId != null ? { departmentId } : {}),
+      OR: [
+        { assignedToId: { in: userIds } },
+        { assignees: { some: { userId: { in: userIds } } } },
+      ],
+    },
+    select: {
+      assignedToId: true, status: true, dueDate: true,
+      assignees: { select: { userId: true } },
+    },
+  }) : [];
   const now = new Date();
   const byUser = Object.fromEntries(users.map(({ role, ...u }) => [u.id, {
     ...u, roleName: role?.name || null, activeTasks: 0, pendingTasks: 0, overdueTasks: 0,
   }]));
-  for (const t of tasks) {
-    const row = byUser[t.assignedToId];
-    if (!row) continue;
-    if (['ACCEPTED', 'IN_PROGRESS', 'ON_HOLD', 'REOPENED'].includes(t.status)) row.activeTasks += 1;
-    if (['NOT_STARTED', 'ASSIGNED'].includes(t.status)) row.pendingTasks += 1;
-    if (OPEN_STATUSES.includes(t.status) && t.dueDate && new Date(t.dueDate) < now) row.overdueTasks += 1;
+  for (const task of tasks) {
+    // Count a multi-operator task for every person on its authoritative join
+    // list, while retaining assignedToId support for historical legacy rows.
+    const assigneeIds = [...new Set([
+      task.assignedToId,
+      ...(task.assignees || []).map((assignee) => assignee.userId),
+    ].filter((id) => id != null))];
+    for (const userId of assigneeIds) {
+      const row = byUser[userId];
+      if (!row) continue;
+      if (['ACCEPTED', 'IN_PROGRESS', 'ON_HOLD', 'SUBMITTED', 'REOPENED'].includes(task.status)) row.activeTasks += 1;
+      if (['NOT_STARTED', 'ASSIGNED'].includes(task.status)) row.pendingTasks += 1;
+      if (OPEN_STATUSES.includes(task.status) && task.dueDate && new Date(task.dueDate) < now) row.overdueTasks += 1;
+    }
   }
   res.json(Object.values(byUser));
 }
@@ -409,7 +418,7 @@ async function createBulk(req, res) {
 async function update(req, res) {
   const id = parseInt(req.params.id, 10);
   const existing = await loadTask(id);
-  await assertTaskAccess(req, existing);
+  await assertTaskAccess(req.user, existing);
   if (TERMINAL_STATUSES.includes(existing.status)) {
     throw new HttpError(400, `Cannot edit a ${existing.status.toLowerCase()} task`);
   }
@@ -451,7 +460,7 @@ async function assign(req, res) {
   const id = parseInt(req.params.id, 10);
   const { notes: reassignNote } = req.body;
   const existing = await loadTask(id);
-  await assertTaskAccess(req, existing);
+  await assertTaskAccess(req.user, existing);
   if (TERMINAL_STATUSES.includes(existing.status)) {
     throw new HttpError(400, `Cannot assign a ${existing.status.toLowerCase()} task`);
   }
@@ -552,7 +561,7 @@ async function setStatus(req, res) {
   const id = parseInt(req.params.id, 10);
   const { status, reason } = req.body;
   const existing = await loadTask(id);
-  await assertTaskAccess(req, existing);
+  await assertTaskAccess(req.user, existing);
 
   const allowed = TRANSITIONS[existing.status] || [];
   if (!allowed.includes(status)) {
@@ -650,7 +659,7 @@ async function setMyCompletion(req, res) {
   const id = parseInt(req.params.id, 10);
   const { done, remarks } = req.body;
   const existing = await loadTask(id);
-  await assertTaskAccess(req, existing);
+  await assertTaskAccess(req.user, existing);
 
   const mine = (existing.assignees || []).find((a) => a.userId === req.user.id);
   if (!mine) throw new HttpError(403, 'This task is not assigned to you');
@@ -742,7 +751,7 @@ async function setMyCompletion(req, res) {
 async function remove(req, res) {
   const id = parseInt(req.params.id, 10);
   const existing = await loadTask(id);
-  await assertTaskAccess(req, existing);
+  await assertTaskAccess(req.user, existing);
 
   const hasHistory =
     existing.status === 'COMPLETED' ||
@@ -776,7 +785,7 @@ async function remove(req, res) {
 async function setProgress(req, res) {
   const id = parseInt(req.params.id, 10);
   const existing = await loadTask(id);
-  await assertTaskAccess(req, existing);
+  await assertTaskAccess(req.user, existing);
   if (!['ACCEPTED', 'IN_PROGRESS', 'ON_HOLD', 'REOPENED'].includes(existing.status)) {
     throw new HttpError(400, `Cannot update progress on a ${existing.status} task`);
   }
@@ -793,7 +802,7 @@ async function setProgress(req, res) {
 async function rework(req, res) {
   const id = parseInt(req.params.id, 10);
   const original = await loadTask(id);
-  await assertTaskAccess(req, original);
+  await assertTaskAccess(req.user, original);
   if (original.status !== 'COMPLETED') {
     throw new HttpError(400, 'Rework can only be created from a completed task');
   }
@@ -839,7 +848,7 @@ async function rework(req, res) {
 async function listNotes(req, res) {
   const id = parseInt(req.params.id, 10);
   const t = await loadTask(id);
-  await assertTaskAccess(req, t);
+  await assertTaskAccess(req.user, t);
   const notes = await prisma.jobcardNote.findMany({
     where: { operationId: id },
     include: { author: { select: { id: true, name: true } } },
@@ -851,7 +860,7 @@ async function listNotes(req, res) {
 async function addNote(req, res) {
   const id = parseInt(req.params.id, 10);
   const t = await loadTask(id);
-  await assertTaskAccess(req, t);
+  await assertTaskAccess(req.user, t);
   const { kind, body } = req.body;
   const note = await prisma.jobcardNote.create({
     data: { jobcardId: t.jobcardId, operationId: id, kind, body, authorId: req.user.id },
@@ -863,7 +872,7 @@ async function addNote(req, res) {
 async function activity(req, res) {
   const id = parseInt(req.params.id, 10);
   const t = await loadTask(id);
-  await assertTaskAccess(req, t);
+  await assertTaskAccess(req.user, t);
   const [logs, notes] = await Promise.all([
     prisma.auditLog.findMany({
       where: { entity: 'JobcardOperation', entityId: id },

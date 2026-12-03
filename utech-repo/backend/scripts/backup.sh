@@ -1,96 +1,169 @@
 #!/usr/bin/env bash
-# Back up everything that cannot be rebuilt from the repository: the database
-# and the uploaded files. Run it on the server.
+# Encrypted, verified, off-site backup of the MySQL database and uploads.
 #
-#   DATABASE_URL='mysql://user:pass@host:3306/db' ./scripts/backup.sh [target-dir]
-#
-# Reads DATABASE_URL (the same variable the app uses) so there is no second
-# place to keep credentials. Writes <target-dir>/utech-<timestamp>.sql.gz and
-# utech-uploads-<timestamp>.tar.gz, then prints what it wrote.
-#
-# See docs/BACKUP_AND_RESTORE.md for the restore side and the drill that
-# verified these exact commands.
+# Required environment: DATABASE_URL, UPLOAD_DIR, BACKUP_AGE_RECIPIENT,
+# BACKUP_REMOTE (an rclone destination), BACKUP_HEALTHCHECK_URL (HTTPS ping).
+# See docs/BACKUP_AND_RESTORE.md for key management and restore instructions.
 set -euo pipefail
+umask 077
+
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=lib/database-url.sh
+source "$SCRIPT_DIR/lib/database-url.sh"
 
 TARGET_DIR="${1:-/var/backups/utech}"
 UPLOAD_DIR="${UPLOAD_DIR:-./uploads}"
-STAMP="$(date +%Y%m%d-%H%M%S)"
+STAMP="$(date +%Y%m%d-%H%M%S)-$$"
 
-if [ -z "${DATABASE_URL:-}" ]; then
-  echo "DATABASE_URL is not set. Export it (or source the backend .env) and run again." >&2
+for tool in node realpath stat find mysqldump gzip tar age rclone curl sha256sum awk grep du cut tail; do
+  command -v "$tool" >/dev/null 2>&1 || { echo "Required backup tool is missing: $tool" >&2; exit 1; }
+done
+parse_database_url
+
+if [[ ! -d "$UPLOAD_DIR" || -L "$UPLOAD_DIR" || ! -r "$UPLOAD_DIR" ]]; then
+  echo "ABORT: UPLOAD_DIR must exist, be readable, and not be a symlink: $UPLOAD_DIR" >&2
+  exit 1
+fi
+UPLOAD_REAL="$(realpath -e -- "$UPLOAD_DIR")"
+UPLOAD_ROOT="$(basename -- "$UPLOAD_REAL")"
+if [[ ! "$UPLOAD_ROOT" =~ ^[A-Za-z0-9._-]+$ || "$UPLOAD_ROOT" == "." || "$UPLOAD_ROOT" == ".." ]]; then
+  echo "ABORT: UPLOAD_DIR must have a simple top-level directory name." >&2
+  exit 1
+fi
+if find "$UPLOAD_REAL" ! -type d ! -type f -print -quit | grep -q .; then
+  echo "ABORT: UPLOAD_DIR may contain only regular files and directories (no links or special files)." >&2
+  exit 1
+fi
+if find "$UPLOAD_REAL" -type f -links +1 -print -quit | grep -q .; then
+  echo "ABORT: UPLOAD_DIR contains hard-linked files; resolve them before backing up." >&2
+  exit 1
+fi
+while IFS= read -r -d '' entry; do
+  if [[ "$entry" == *[[:cntrl:]]* || "$entry" == *\\* ]]; then
+    echo "ABORT: UPLOAD_DIR contains a path with control characters or backslashes." >&2
+    exit 1
+  fi
+done < <(find "$UPLOAD_REAL" -print0)
+
+if [[ -z "${BACKUP_AGE_RECIPIENT:-}" ]]; then
+  echo "BACKUP_AGE_RECIPIENT must be set; plaintext backups are disabled." >&2
+  exit 1
+fi
+if [[ -z "${BACKUP_REMOTE:-}" || ! "$BACKUP_REMOTE" =~ ^[A-Za-z0-9_.-]+: ]]; then
+  echo "BACKUP_REMOTE must use a named rclone remote (for example, r2:bucket/production)." >&2
+  exit 1
+fi
+if [[ -z "${BACKUP_HEALTHCHECK_URL:-}" || "$BACKUP_HEALTHCHECK_URL" != https://* ]]; then
+  echo "BACKUP_HEALTHCHECK_URL must be an HTTPS scheduled-job monitoring ping." >&2
   exit 1
 fi
 
-# mysql://user:password@host:port/database -> the four parts mysqldump wants.
-# Done with the shell rather than a Node dependency so this keeps working even
-# when node_modules is mid-deploy.
-proto_stripped="${DATABASE_URL#*://}"
-credentials="${proto_stripped%@*}"
-host_and_db="${proto_stripped##*@}"
-DB_USER="${credentials%%:*}"
-DB_PASS="${credentials#*:}"
-host_port="${host_and_db%%/*}"
-DB_NAME="${host_and_db##*/}"
-DB_NAME="${DB_NAME%%\?*}"
-DB_HOST="${host_port%%:*}"
-DB_PORT="${host_port##*:}"
-[ "$DB_PORT" = "$DB_HOST" ] && DB_PORT=3306
+# Do not chmod an arbitrary existing directory supplied as TARGET_DIR (a typo
+# such as /var/backups could otherwise change permissions on shared data).
+# New leaf directories are private through umask 077; existing ones must
+# already be private. Resolve paths before creating anything so the archive
+# cannot contain its own temporary/final backup files.
+while [[ "$TARGET_DIR" != "/" && "$TARGET_DIR" == */ ]]; do TARGET_DIR="${TARGET_DIR%/}"; done
+TARGET_CANDIDATE="$(realpath -m -- "$TARGET_DIR")"
+if [[ "$TARGET_CANDIDATE" == "/" || "$TARGET_CANDIDATE" == "$UPLOAD_REAL" || "$TARGET_CANDIDATE" == "$UPLOAD_REAL/"* || "$UPLOAD_REAL" == "$TARGET_CANDIDATE/"* ]]; then
+  echo "ABORT: TARGET_DIR and UPLOAD_DIR must be separate, non-overlapping directories other than filesystem root." >&2
+  exit 1
+fi
+if [[ -L "$TARGET_DIR" ]]; then
+  echo "ABORT: TARGET_DIR must not be a symlink." >&2
+  exit 1
+fi
+TARGET_CREATED=0
+if [[ ! -e "$TARGET_DIR" ]]; then
+  mkdir -p -- "$TARGET_DIR"
+  TARGET_CREATED=1
+fi
+if [[ -L "$TARGET_DIR" || ! -d "$TARGET_DIR" ]]; then
+  echo "ABORT: TARGET_DIR must be a real directory: $TARGET_DIR" >&2
+  exit 1
+fi
+TARGET_REAL="$(realpath -e -- "$TARGET_DIR")"
+if [[ "$TARGET_REAL" == "/" ]]; then
+  echo "ABORT: refusing to use the filesystem root as TARGET_DIR." >&2
+  exit 1
+fi
+if [[ "$TARGET_REAL" == "$UPLOAD_REAL" || "$TARGET_REAL" == "$UPLOAD_REAL/"* || "$UPLOAD_REAL" == "$TARGET_REAL/"* ]]; then
+  echo "ABORT: TARGET_DIR and UPLOAD_DIR must be separate, non-overlapping directories." >&2
+  exit 1
+fi
+if [[ "$TARGET_CREATED" == "1" ]]; then
+  chmod 700 -- "$TARGET_REAL"
+fi
+TARGET_MODE="$(stat -c '%a' -- "$TARGET_REAL")"
+if [[ ! "$TARGET_MODE" =~ ^[0-7]+$ ]] || (( (8#$TARGET_MODE & 077) != 0 )); then
+  echo "ABORT: existing TARGET_DIR must not be accessible by group or other users (mode is $TARGET_MODE)." >&2
+  exit 1
+fi
+TARGET_DIR="$TARGET_REAL"
 
-mkdir -p "$TARGET_DIR"
-SQL_FILE="$TARGET_DIR/utech-$STAMP.sql.gz"
+SQL_TEMP="$(mktemp "$TARGET_DIR/.utech-database.XXXXXX.sql.gz")"
+UPLOADS_TEMP="$(mktemp "$TARGET_DIR/.utech-uploads.XXXXXX.tar.gz")"
+SQL_AGE_PART="$TARGET_DIR/.utech-$STAMP.sql.gz.age.part"
+UPLOADS_AGE_PART="$TARGET_DIR/.utech-uploads-$STAMP.tar.gz.age.part"
+SQL_FILE="$TARGET_DIR/utech-$STAMP.sql.gz.age"
+UPLOADS_FILE="$TARGET_DIR/utech-uploads-$STAMP.tar.gz.age"
+cleanup() {
+  rm -f -- "$SQL_TEMP" "$UPLOADS_TEMP" "$SQL_AGE_PART" "$UPLOADS_AGE_PART"
+}
+trap cleanup EXIT
 
-# --single-transaction keeps the dump consistent without locking the plant out
-# of the ERP while it runs. _prisma_migrations is an ordinary table, so it is
-# included and the restored database already knows which migrations it has.
-#
-# --get-server-public-key is not optional on this server: the database account
-# uses caching_sha2_password, and over a plain TCP connection the client has to
-# ask the server for its RSA public key first. Without it mysqldump stops with
-# "2061: Authentication requires secure connection" -- while the application
-# keeps working, because Prisma's own driver handles that handshake. The first
-# version of this script was missing the flag, and the empty archive it left
-# behind still looked like a backup.
-#
-# --no-tablespaces because the site's database account has no PROCESS privilege:
-# without it mysqldump prints a line beginning "Error:" that nobody should have
-# to interpret in a backup log. This schema has no tablespaces to dump, so
-# nothing is lost.
+# Decode URL-escaped username/password with Node's URL parser rather than
+# shell-splitting DATABASE_URL. MYSQL_PWD avoids exposing the password in argv.
 MYSQL_PWD="$DB_PASS" mysqldump \
   --host="$DB_HOST" --port="$DB_PORT" --user="$DB_USER" \
   --get-server-public-key \
   --single-transaction --quick --routines --triggers --events --no-tablespaces \
   --default-character-set=utf8mb4 \
-  --databases "$DB_NAME" | gzip -9 > "$SQL_FILE"
+  --databases "$DB_NAME" | gzip -9 > "$SQL_TEMP"
 
-# `set -o pipefail` at the top is what makes a failed mysqldump fail this
-# script: the exit status of `mysqldump | gzip` is gzip's, and gzip compresses
-# an empty stream without complaint.
-
-# A dump is only a backup once it has been read back. Verify the archive is
-# intact, holds the tables, and ends with mysqldump's own completion marker --
-# a dump that died mid-write does not.
-gzip -t "$SQL_FILE"
-TABLES="$(zcat "$SQL_FILE" | grep -c '^CREATE TABLE')"
-if [ "$TABLES" -lt 50 ]; then
-  echo "ABORT: $SQL_FILE holds only $TABLES tables -- that is not a full backup." >&2
+gzip -t "$SQL_TEMP"
+TABLES="$(gzip -dc "$SQL_TEMP" | grep -c '^CREATE TABLE' || true)"
+if [[ "$TABLES" -lt 50 ]]; then
+  echo "ABORT: database dump contains only $TABLES tables; expected at least 50." >&2
   exit 1
 fi
-if ! zcat "$SQL_FILE" | tail -2 | grep -q 'Dump completed'; then
-  echo "ABORT: $SQL_FILE has no 'Dump completed' marker -- it was truncated." >&2
+if ! gzip -dc "$SQL_TEMP" | tail -n 5 | grep -q 'Dump completed'; then
+  echo "ABORT: database dump has no mysqldump completion marker." >&2
   exit 1
 fi
 
-echo "database -> $SQL_FILE ($(du -h "$SQL_FILE" | cut -f1), $TABLES tables, verified)"
+tar -czf "$UPLOADS_TEMP" -C "$(dirname -- "$UPLOAD_REAL")" -- "$UPLOAD_ROOT"
+tar -tzf "$UPLOADS_TEMP" >/dev/null
 
-# Attachments live on disk; the database only stores their filenames, so a
-# database-only backup restores an ERP whose drawings all 404.
-if [ -d "$UPLOAD_DIR" ]; then
-  UPLOADS_FILE="$TARGET_DIR/utech-uploads-$STAMP.tar.gz"
-  tar -czf "$UPLOADS_FILE" -C "$(dirname "$UPLOAD_DIR")" "$(basename "$UPLOAD_DIR")"
-  echo "uploads  -> $UPLOADS_FILE ($(du -h "$UPLOADS_FILE" | cut -f1))"
-else
-  echo "uploads  -> SKIPPED: $UPLOAD_DIR does not exist (set UPLOAD_DIR)" >&2
-fi
+# Encrypt both archives before they are considered backups. Plaintext files are
+# mode 0600 and are removed by the EXIT trap even when any later stage fails.
+age -r "$BACKUP_AGE_RECIPIENT" -o "$SQL_AGE_PART" "$SQL_TEMP"
+age -r "$BACKUP_AGE_RECIPIENT" -o "$UPLOADS_AGE_PART" "$UPLOADS_TEMP"
+chmod 600 "$SQL_AGE_PART" "$UPLOADS_AGE_PART"
+mv -- "$SQL_AGE_PART" "$SQL_FILE"
+mv -- "$UPLOADS_AGE_PART" "$UPLOADS_FILE"
 
-# Keep 14 days. Adjust deliberately — this is the whole retention policy.
-find "$TARGET_DIR" -name 'utech-*.gz' -mtime +14 -print -delete
+# Upload each encrypted archive and verify the remote bytes by their digest.
+REMOTE_ROOT="${BACKUP_REMOTE%/}"
+for file in "$SQL_FILE" "$UPLOADS_FILE"; do
+  remote_file="$REMOTE_ROOT/$(basename -- "$file")"
+  rclone copyto "$file" "$remote_file"
+  local_hash="$(sha256sum "$file" | awk '{print $1}')"
+  remote_hash="$(rclone cat "$remote_file" | sha256sum | awk '{print $1}')"
+  if [[ "$local_hash" != "$remote_hash" ]]; then
+    echo "ABORT: remote checksum mismatch for $(basename -- "$file")." >&2
+    exit 1
+  fi
+done
+
+# A backup is successful only after the external store is verified and the
+# monitor receives its success ping. A missed ping is the alert on failure.
+curl --fail --silent --show-error --max-time 15 --retry 2 "$BACKUP_HEALTHCHECK_URL" >/dev/null
+
+# Retention is for local encrypted copies only; configure an equivalent remote
+# lifecycle policy at the storage provider to prevent indefinite growth.
+find "$TARGET_DIR" -maxdepth 1 -type f -name 'utech-*.age' -mtime +14 -print -delete
+
+echo "database -> $SQL_FILE ($(du -h "$SQL_FILE" | cut -f1), $TABLES tables, age-encrypted, off-site verified)"
+echo "uploads  -> $UPLOADS_FILE ($(du -h "$UPLOADS_FILE" | cut -f1), age-encrypted, off-site verified)"
+echo "monitor  -> success ping sent"

@@ -213,7 +213,7 @@ async function markStatus(req, res) {
         await stockService.moveCompanyStock({
           tx, itemId: line.itemId, date: new Date(),
           refType: 'DISPATCH_CANCEL', refId: id, qtyIn: qty,
-          notes: `Dispatch ${challan.number} cancelled`, skipAudit: true,
+          notes: `Dispatch ${challan.number} cancelled`, req, skipAudit: true,
         });
       }
     }

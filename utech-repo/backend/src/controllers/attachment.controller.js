@@ -7,39 +7,13 @@ const prisma = require('../config/prisma');
 const env = require('../config/env');
 const HttpError = require('../utils/httpError');
 const { audit } = require('../utils/audit');
-const { assertJobcardAccess } = require('../utils/jobcardAccess');
+const { assertAttachmentAccess } = require('../utils/attachmentAccess');
 const { lockJobcard } = require('../utils/transactionLocks');
 
 const ALLOWED_REF_TYPES = new Set([
   'JOBCARD', 'INVOICE', 'DISPATCH', 'JOBWORK', 'GRN', 'QUALITY', 'PROJECT', 'ASSIGNMENT', 'TASK',
 ]);
 const MAX_PER_RECORD = 100;
-
-// refType → the module permissions that govern list/download ('read') and
-// upload/delete ('update') on that document class. SUPERADMIN bypasses with
-// the same convention requirePermission() uses.
-const REF_PERMISSIONS = {
-  JOBCARD: { read: 'jobcard.read', update: 'jobcard.update' },
-  INVOICE: { read: 'invoice.read', update: 'invoice.update' },
-  DISPATCH: { read: 'dispatch.read', update: 'dispatch.update' },
-  JOBWORK: { read: 'jobwork.read', update: 'jobwork.update' },
-  GRN: { read: 'grn.read', update: 'grn.update' },
-  QUALITY: { read: 'quality.read', update: 'quality.update' },
-  PROJECT: { read: 'project.read', update: 'project.update' },
-  ASSIGNMENT: { read: 'assignment.read', update: 'assignment.update' },
-  // 'progress' is what both the assignee and every task-managing role hold —
-  // 'update' would exclude Operators (they never get task.update)
-  TASK: { read: 'task.read', update: 'task.progress' },
-};
-
-function assertRefPermission(req, refType, action) {
-  const perms = REF_PERMISSIONS[refType];
-  if (!perms) throw new HttpError(400, 'Invalid refType');
-  if (req.user && req.user.role === 'SUPERADMIN') return;
-  if (!req.user || !req.user.permissions.includes(perms[action])) {
-    throw new HttpError(403, `Missing permission: ${perms[action]}`);
-  }
-}
 
 // Extension and client-declared MIME must agree. These checks do not inspect
 // file signatures or scan for malware; uploads still require operational scanning.
@@ -89,119 +63,92 @@ const upload = multer({
   },
 });
 
-// Drawing access follows the same assignment and department scope as the
-// job-card API, not just the role-level jobcard.read/update grant.
-async function assertJobcardOwnership(req, refType, jobcardId) {
-  if (refType !== 'JOBCARD') return;
-  // projectEngineerId must ride along: the shared access rule admits the
-  // recorded engineer, and a select that drops it locks them out of the
-  // drawings (this exact omission 403'd the assign flow)
-  const jc = await prisma.jobcard.findUnique({ where: { id: jobcardId }, select: { id: true, assignedOperatorId: true, projectEngineerId: true } });
-  if (!jc) throw new HttpError(404, 'Jobcard not found');
-  await assertJobcardAccess(req.user, jc);
+// --- handlers ---
+
+function parsePositiveId(value, label) {
+  const raw = String(value ?? '');
+  if (!/^[1-9]\d*$/.test(raw) || !Number.isSafeInteger(Number(raw))) {
+    throw new HttpError(400, `Invalid ${label}`);
+  }
+  return Number(raw);
 }
 
-// deliverables/reference files under refType=ASSIGNMENT are only visible to the
-// assignment's participants (assigner, assignee) — everyone else 403s,
-// regardless of their jobcard.read permission
-async function assertAssignmentAccess(req, refType, assignmentId) {
-  if (refType !== 'ASSIGNMENT' || !req.user) return;
-  const a = await prisma.assignment.findUnique({
-    where: { id: assignmentId },
-    select: { assignedById: true, assignedToId: true },
-  });
-  if (!a) throw new HttpError(404, 'Assignment not found');
-  if (req.user.hierarchyLevel != null && req.user.hierarchyLevel <= 2) return; // Admin/Plant Head/Superadmin oversight
-  const uid = req.user.id;
-  if (a.assignedById !== uid && a.assignedToId !== uid) {
-    throw new HttpError(403, 'This assignment is not visible to you');
+function cleanupUploadedFiles(files) {
+  for (const file of files || []) {
+    if (!file || !file.path) continue;
+    try { fs.unlinkSync(file.path); } catch (_) { /* ignore cleanup failures */ }
   }
 }
-
-// TASK attachments (evidence photos, drawings) — an Operator only ever sees
-// files on a task assigned to them; every other task.read holder (managers)
-// is unrestricted, mirroring assertJobcardOwnership above.
-async function assertTaskOwnership(req, refType, operationId) {
-  if (refType !== 'TASK' || !req.user || req.user.role !== 'OPERATOR') return;
-  const t = await prisma.jobcardOperation.findUnique({ where: { id: operationId }, select: { assignedToId: true } });
-  if (!t) throw new HttpError(404, 'Task not found');
-  if (t.assignedToId !== req.user.id) throw new HttpError(403, 'This task is not assigned to you');
-}
-
-// --- handlers ---
 
 async function uploadFiles(req, res) {
   const { refType, refId } = req.params;
-  const recordRefId = parseInt(refId, 10);
+  const files = req.files || [];
+  let recordRefId;
+  let persisted = false;
+
   try {
     if (!ALLOWED_REF_TYPES.has(refType)) throw new HttpError(400, 'Invalid refType');
-    assertRefPermission(req, refType, 'update');
-    await assertJobcardOwnership(req, refType, recordRefId);
-    await assertAssignmentAccess(req, refType, recordRefId);
-    await assertTaskOwnership(req, refType, recordRefId);
-  } catch (e) {
-    for (const f of req.files || []) try { fs.unlinkSync(f.path); } catch (_) { /* ignore */ }
-    throw e;
-  }
-  let lineId = req.body.lineId ? parseInt(req.body.lineId, 10) : null;
-  const category = req.body.category || null;
-  if (lineId && refType === 'JOBCARD') {
-    const line = await prisma.jobcardLine.findUnique({ where: { id: lineId } });
-    if (!line || line.jobcardId !== recordRefId) {
-      for (const f of req.files) try { fs.unlinkSync(f.path); } catch (_) { /* ignore */ }
-      throw new HttpError(400, 'Invalid lineId for this jobcard');
+    recordRefId = parsePositiveId(refId, 'record ID');
+    await assertAttachmentAccess(req.user, refType, recordRefId, 'update');
+
+    const lineId = req.body.lineId ? parsePositiveId(req.body.lineId, 'line ID') : null;
+    const category = req.body.category || null;
+    if (lineId && refType === 'JOBCARD') {
+      const line = await prisma.jobcardLine.findUnique({ where: { id: lineId } });
+      if (!line || line.jobcardId !== recordRefId) {
+        throw new HttpError(400, 'Invalid lineId for this jobcard');
+      }
     }
-  }
 
-  // enforce per-record limit
-  const existing = await prisma.attachment.count({ where: { refType, refId: recordRefId } });
-  const incoming = req.files ? req.files.length : 0;
-  if (existing + incoming > MAX_PER_RECORD) {
-    // cleanup uploaded files
-    for (const f of req.files) try { fs.unlinkSync(f.path); } catch (_) { /* ignore */ }
-    throw new HttpError(400, `Per-record attachment limit (${MAX_PER_RECORD}) exceeded`);
-  }
+    // enforce per-record limit
+    const existing = await prisma.attachment.count({ where: { refType, refId: recordRefId } });
+    if (existing + files.length > MAX_PER_RECORD) {
+      throw new HttpError(400, `Per-record attachment limit (${MAX_PER_RECORD}) exceeded`);
+    }
 
-  const created = await prisma.$transaction(
-    req.files.map((f) =>
-      prisma.attachment.create({
-        data: {
-          refType, refId: recordRefId, lineId, category,
-          filename: f.originalname,
-          storedName: f.filename,
-          mimeType: f.mimetype,
-          size: f.size,
-          uploadedById: req.user ? req.user.id : null,
-        },
-      })
-    )
-  );
-  await audit(req, 'upload', `Attachment:${refType}`, recordRefId, { count: created.length });
-  res.status(201).json(created);
+    // The transaction is atomic for metadata; if any metadata write fails,
+    // remove every disk file written by multer so retries cannot accumulate
+    // unreachable uploads.
+    const created = await prisma.$transaction(
+      files.map((file) =>
+        prisma.attachment.create({
+          data: {
+            refType, refId: recordRefId, lineId, category,
+            filename: file.originalname,
+            storedName: file.filename,
+            mimeType: file.mimetype,
+            size: file.size,
+            uploadedById: req.user ? req.user.id : null,
+          },
+        })
+      )
+    );
+    persisted = true;
+    await audit(req, 'upload', `Attachment:${refType}`, recordRefId, { count: created.length });
+    res.status(201).json(created);
+  } catch (error) {
+    if (!persisted) cleanupUploadedFiles(files);
+    throw error;
+  }
 }
 
 async function listFor(req, res) {
   const { refType, refId } = req.params;
   if (!ALLOWED_REF_TYPES.has(refType)) throw new HttpError(400, 'Invalid refType');
-  assertRefPermission(req, refType, 'read');
-  await assertJobcardOwnership(req, refType, parseInt(refId, 10));
-  await assertAssignmentAccess(req, refType, parseInt(refId, 10));
-  await assertTaskOwnership(req, refType, parseInt(refId, 10));
+  const recordRefId = parsePositiveId(refId, 'record ID');
+  await assertAttachmentAccess(req.user, refType, recordRefId, 'read');
   const items = await prisma.attachment.findMany({
-    where: { refType, refId: parseInt(refId, 10) },
+    where: { refType, refId: recordRefId },
     orderBy: { createdAt: 'desc' },
   });
   res.json(items);
 }
 
 async function downloadOne(req, res) {
-  const id = parseInt(req.params.id, 10);
+  const id = parsePositiveId(req.params.id, 'attachment ID');
   const a = await prisma.attachment.findUnique({ where: { id } });
   if (!a) throw new HttpError(404, 'Attachment not found');
-  assertRefPermission(req, a.refType, 'read');
-  await assertJobcardOwnership(req, a.refType, a.refId);
-  await assertAssignmentAccess(req, a.refType, a.refId);
-  await assertTaskOwnership(req, a.refType, a.refId);
+  await assertAttachmentAccess(req.user, a.refType, a.refId, 'read');
   const filePath = path.join(baseDir, a.storedName);
   if (!fs.existsSync(filePath)) throw new HttpError(404, 'File missing on disk');
   const ext = path.extname(a.storedName || '').toLowerCase();
@@ -223,20 +170,19 @@ async function downloadOne(req, res) {
 }
 
 async function deleteOne(req, res) {
-  const id = parseInt(req.params.id, 10);
+  const id = parsePositiveId(req.params.id, 'attachment ID');
   const a = await prisma.attachment.findUnique({ where: { id } });
   if (!a) throw new HttpError(404, 'Attachment not found');
-  assertRefPermission(req, a.refType, 'update');
-  await assertJobcardOwnership(req, a.refType, a.refId);
-  await assertAssignmentAccess(req, a.refType, a.refId);
-  await assertTaskOwnership(req, a.refType, a.refId);
+  await assertAttachmentAccess(req.user, a.refType, a.refId, 'update');
 
   // Re-read assignments while holding the same parent lock used by creation
   // and reopening; never delete work that appeared after a stale pre-check.
   await prisma.$transaction(async (tx) => {
     if (a.refType === 'JOBCARD') await lockJobcard(tx, a.refId);
+    await tx.$queryRaw`SELECT \`id\` FROM \`Attachment\` WHERE \`id\` = ${id} FOR UPDATE`;
     const current = await tx.attachment.findUnique({ where: { id } });
     if (!current) throw new HttpError(404, 'Attachment not found');
+    await assertAttachmentAccess(req.user, current.refType, current.refId, 'update', tx);
     const assignments = await tx.assignment.findMany({ where: { attachmentId: id }, select: { id: true, status: true } });
     const open = assignments.filter((x) => !['COMPLETED', 'CANCELLED'].includes(x.status));
     if (open.length) throw new HttpError(400, `${open.length} assignment(s) on this file are still open — finish or cancel them before deleting it`);

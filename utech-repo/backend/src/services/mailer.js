@@ -47,13 +47,14 @@ function mailStatus() {
 
 function appendOutbox(record) {
   try {
-    fs.appendFileSync(OUTBOX_FILE, `${JSON.stringify(record)}\n`);
+    fs.appendFileSync(OUTBOX_FILE, `${JSON.stringify(record)}\n`, { mode: 0o600 });
+    fs.chmodSync(OUTBOX_FILE, 0o600);
   } catch (e) {
     console.error('[mailer] outbox write failed:', e.message);
   }
 }
 
-async function sendEmail({ to, subject, text, html, meta = {} }) {
+async function sendEmail({ to, subject, text, html, meta = {}, sensitive = false }) {
   const at = new Date().toISOString();
   const recipient = String(to || '').trim();
   if (!recipient || !recipient.includes('@')) {
@@ -62,6 +63,9 @@ async function sendEmail({ to, subject, text, html, meta = {} }) {
   const status = mailStatus();
 
   if (status.mode === 'outbox') {
+    // Password-reset and login codes must never be written to a plaintext local
+    // file or exposed through the Email Outbox page.
+    if (sensitive) return { ok: false, mode: 'outbox', error: 'Sensitive messages require SMTP delivery' };
     const record = { at, to: recipient, subject, text, meta, mode: 'outbox' };
     appendOutbox(record);
     console.info(`[mailer:outbox] → ${recipient} :: ${subject}`);
@@ -78,8 +82,12 @@ async function sendEmail({ to, subject, text, html, meta = {} }) {
     });
     return { ok: true, mode: 'smtp', messageId: info && info.messageId };
   } catch (e) {
-    // A failed SMTP send must not vanish: fall back to the outbox so the
-    // message is still auditable and can be replayed.
+    if (sensitive) {
+      // Do not persist an OTP in plaintext on an SMTP failure.
+      console.error('[mailer] sensitive SMTP delivery failed');
+      return { ok: false, mode: 'smtp', error: 'Sensitive email delivery failed' };
+    }
+    // A failed ordinary message is retained for administrators to diagnose.
     appendOutbox({ at, to: recipient, subject, text, meta, mode: 'smtp-failed', error: e.message });
     console.error(`[mailer] send failed (${recipient}): ${e.message}; recorded in outbox`);
     return { ok: false, mode: 'smtp', error: e.message };

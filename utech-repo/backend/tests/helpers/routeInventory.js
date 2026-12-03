@@ -81,6 +81,7 @@ const PUBLIC_ROUTES = [
   'POST /api/auth/login',
   'POST /api/auth/otp/request',
   'POST /api/auth/otp/verify',
+  'POST /api/auth/password/reset',
 ];
 
 module.exports = { loadInventory, PUBLIC_ROUTES };

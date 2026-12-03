@@ -29,6 +29,7 @@ function makeUser({
   departmentId = null,
   departmentName = null,
   isActive = true,
+  tokenVersion = 0,
   email = 'u@utech.local',
   name = 'Test User',
   partyId = null,
@@ -38,6 +39,7 @@ function makeUser({
     email,
     name,
     isActive,
+    tokenVersion,
     departmentId,
     scopeToDepartment,
     hierarchyLevel,
@@ -58,7 +60,7 @@ function makeUser({
 // bearer token for that identity.
 function signInAs(user) {
   getDb().when('user.findUnique', user);
-  return jwt.sign({ sub: user.id, email: user.email, role: user.role.name }, process.env.JWT_SECRET, {
+  return jwt.sign({ sub: user.id, email: user.email, role: user.role.name, ver: user.tokenVersion || 0 }, process.env.JWT_SECRET, {
     expiresIn: process.env.JWT_EXPIRES_IN,
   });
 }

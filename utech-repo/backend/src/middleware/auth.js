@@ -36,6 +36,13 @@ async function requireAuth(req, res, next) {
       },
     });
     if (!user || !user.isActive) return unauthorized(res, 'User inactive or missing');
+    // Tokens issued before a password change/reset or administrator-forced
+    // credential change are immediately revoked. Tokens created before the
+    // tokenVersion field was introduced are treated as version zero.
+    const tokenVersion = Number.isInteger(payload.ver) ? payload.ver : 0;
+    if (tokenVersion !== Number(user.tokenVersion || 0)) {
+      return unauthorized(res, 'Session revoked; please sign in again');
+    }
 
     req.user = {
       id: user.id,

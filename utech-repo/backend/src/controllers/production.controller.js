@@ -224,12 +224,12 @@ async function completeBatch(req, res) {
     await stockService.moveCompanyStock({
       tx, itemId: existing.itemId, date: new Date(),
       refType: 'PRODUCTION', refId: id, qtyIn: qtyProduced,
-      notes: `Production batch ${existing.number}`, skipAudit: true,
+      notes: `Production batch ${existing.number}`, req, skipAudit: true,
     });
 
     // MFG-05: rejected pieces are written off to the scrap register
     await productionOutput.postScrapWriteOff(tx, stockService, {
-      batch: existing, qtyRejected, date: new Date(),
+      batch: existing, qtyRejected, date: new Date(), req,
     });
 
     // Deduct material consumption from stock
@@ -241,7 +241,7 @@ async function completeBatch(req, res) {
       await stockService.moveCompanyStock({
         tx, itemId: material.itemId, date: new Date(),
         refType: 'PRODUCTION', refId: id, qtyOut: consumedQty,
-        notes: `Production batch ${existing.number} - material consumption`, skipAudit: true,
+        notes: `Production batch ${existing.number} - material consumption`, req, skipAudit: true,
       });
     }
 

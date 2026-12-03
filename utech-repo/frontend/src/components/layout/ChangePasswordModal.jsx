@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Eye, EyeOff, Loader2 } from 'lucide-react';
+import { useAuth } from '../../store/auth';
 import api from '../../lib/api';
 import { styles } from '../../lib/formStyles';
 import { required, passwordStrong } from '../../lib/validation';
@@ -39,6 +40,7 @@ function PasswordInput({ id, value, onChange, error, autoComplete = 'current-pas
 // passwordStrong (≥8 chars with a letter + number), confirm must match.
 // Submission endpoint and toasts are unchanged.
 export default function ChangePasswordModal({ onClose }) {
+  const replaceToken = useAuth((state) => state.replaceToken);
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -60,7 +62,8 @@ export default function ChangePasswordModal({ onClose }) {
     setErrors({});
     setSaving(true);
     try {
-      await api.post('/auth/change-password', { currentPassword, newPassword });
+      const { data } = await api.post('/auth/change-password', { currentPassword, newPassword });
+      if (data.token) replaceToken(data.token);
       toast.success('Password changed successfully');
       onClose();
     } catch (err) {

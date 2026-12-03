@@ -298,7 +298,7 @@ async function process(req, res) {
       await stockService.moveCompanyStock({
         tx, itemId: line.itemId, date: new Date(),
         refType: 'PURCHASE_RETURN', refId: id, qtyOut: line.qty,
-        notes: `Purchase return ${existing.number}`, skipAudit: true,
+        notes: `Purchase return ${existing.number}`, req, skipAudit: true,
       });
     }
 

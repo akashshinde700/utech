@@ -3,8 +3,10 @@ const prisma = require('../config/prisma');
 const HttpError = require('../utils/httpError');
 const { audit } = require('../utils/audit');
 const env = require('../config/env');
-const dayjs = require('dayjs');
 const net = require('node:net');
+const dns = require('node:dns').promises;
+const http = require('node:http');
+const https = require('node:https');
 const { localDayStart } = require('../utils/dates');
 const {
   envelope, ledgerXml, stockItemXml, voucherXml,
@@ -48,23 +50,68 @@ function tallyLedgerConfig() {
     cgstLedger: env.TALLY_CGST_LEDGER,
     sgstLedger: env.TALLY_SGST_LEDGER,
     igstLedger: env.TALLY_IGST_LEDGER,
+    roundOffLedger: env.TALLY_ROUNDOFF_LEDGER || 'Round Off',
   };
 }
 
-// syncToTally POSTs whatever it is given to an endpoint — without a guard that
-// is a textbook SSRF (internal network probing / credential exfiltration).
-// Only http(s) URLs on the private LAN (or the configured Tally server) pass.
-function isPrivateLanHost(hostname) {
-  const h = String(hostname || '').toLowerCase();
-  if (h === 'localhost' || h.endsWith('.localhost') || h.endsWith('.local')) return true;
-  // Prefixes alone are not enough: "10.attacker.example" is a public DNS
-  // hostname, not a private IPv4 address.
-  if (net.isIP(h) !== 4) return false;
-  const parts = h.split('.').map(Number);
-  if (parts[0] === 127 || parts[0] === 10) return true;
-  if (parts[0] === 192 && parts[1] === 168) return true;
-  if (parts[0] === 172 && parts[1] >= 16 && parts[1] <= 31) return true;
+const MAX_TALLY_EXPORT_ROWS = 500;
+const MAX_TALLY_XML_BYTES = 5 * 1024 * 1024;
+const MAX_INVOICE_LINES = 100;
+const MAX_TALLY_VOUCHER_DAYS = 92;
+
+function makeBoundedXml(rows, mapRow, envelopeOptions) {
+  const messages = [];
+  let bytes = 0;
+  for (const row of rows) {
+    const message = mapRow(row);
+    bytes += Buffer.byteLength(message, 'utf8') + 1;
+    if (bytes > MAX_TALLY_XML_BYTES) {
+      throw new HttpError(413, 'Tally export exceeds the 5 MB XML limit; split it into smaller date ranges');
+    }
+    messages.push(message);
+  }
+  const xml = envelope(messages, envelopeOptions);
+  if (Buffer.byteLength(xml, 'utf8') > MAX_TALLY_XML_BYTES) {
+    throw new HttpError(413, 'Tally export exceeds the 5 MB XML limit; split it into smaller date ranges');
+  }
+  return xml;
+}
+
+// syncToTally is an SSRF-capable outbound POST. Allow only loopback/RFC1918
+// targets (or a host explicitly configured for Tally), restrict the port to
+// the configured Tally port, resolve once, reject mixed/public DNS answers,
+// and pin the socket lookup to the validated address to stop rebinding.
+function stripIpBrackets(hostname) {
+  return String(hostname || '').replace(/^\[|\]$/g, '');
+}
+
+function isPrivateLanAddress(address) {
+  const value = stripIpBrackets(address).toLowerCase();
+  const family = net.isIP(value);
+  if (family === 4) {
+    const parts = value.split('.').map(Number);
+    if (parts[0] === 127 || parts[0] === 10) return true;
+    if (parts[0] === 192 && parts[1] === 168) return true;
+    return parts[0] === 172 && parts[1] >= 16 && parts[1] <= 31;
+  }
+  if (family === 6) {
+    // Tally uses loopback or private LAN addresses. Link-local is deliberately
+    // excluded (it exposes cloud metadata); also block AWS's IPv6 IMDS address.
+    if (value === '::1') return true;
+    if (value === 'fd00:ec2::254') return false;
+    return value.startsWith('fc') || value.startsWith('fd'); // RFC 4193 unique-local fc00::/7
+  }
   return false;
+}
+
+function configuredTallyUrl() {
+  try {
+    const configured = new URL(env.TALLY_ENDPOINT);
+    if (!['http:', 'https:'].includes(configured.protocol) || configured.username || configured.password) return null;
+    return configured;
+  } catch {
+    return null;
+  }
 }
 
 function assertAllowedTallyEndpoint(endpoint) {
@@ -77,16 +124,62 @@ function assertAllowedTallyEndpoint(endpoint) {
   if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
     throw new HttpError(400, 'Tally endpoint must use http or https');
   }
-  // Never forward a client-supplied credential to a LAN host, and never let a
-  // browser-supplied username/password smuggle a second origin into the URL.
   if (parsed.username || parsed.password) {
     throw new HttpError(400, 'Tally endpoint must not contain credentials');
   }
-  const envHost = env.TALLY_ENDPOINT ? new URL(env.TALLY_ENDPOINT).hostname : null;
-  if (!isPrivateLanHost(parsed.hostname) && parsed.hostname !== envHost) {
+
+  const host = stripIpBrackets(parsed.hostname).toLowerCase();
+  const configured = configuredTallyUrl();
+  const configuredHost = configured ? stripIpBrackets(configured.hostname).toLowerCase() : null;
+  const allowedPort = configured ? (configured.port || (configured.protocol === 'https:' ? '443' : '80')) : '9000';
+  const endpointPort = parsed.port || (parsed.protocol === 'https:' ? '443' : '80');
+  const isLiteral = net.isIP(host) !== 0;
+  const isLocalName = host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.local');
+  const isConfigured = configured && host === configuredHost && parsed.protocol === configured.protocol;
+
+  if (isLiteral && !isPrivateLanAddress(host)) {
     throw new HttpError(400, 'Tally sync is restricted to the local network or the configured Tally server');
   }
+  if (endpointPort !== allowedPort || (!isLiteral && !isLocalName && !isConfigured)) {
+    throw new HttpError(400, 'Tally sync is restricted to the local network or configured host and port');
+  }
   return parsed.toString();
+}
+
+async function resolveAllowedTallyEndpoint(endpoint) {
+  const url = new URL(assertAllowedTallyEndpoint(endpoint));
+  const hostname = stripIpBrackets(url.hostname).toLowerCase();
+  let addresses;
+  if (net.isIP(hostname)) {
+    addresses = [{ address: hostname, family: net.isIP(hostname) }];
+  } else {
+    try {
+      addresses = await dns.lookup(hostname, { all: true, verbatim: true });
+    } catch {
+      throw new HttpError(400, 'Tally hostname could not be resolved');
+    }
+  }
+  if (!addresses.length || addresses.some(({ address }) => !isPrivateLanAddress(address))) {
+    throw new HttpError(400, 'Tally hostname must resolve only to private LAN addresses');
+  }
+
+  // Pin the request to one validated address, even if DNS changes between the
+  // validation lookup and the socket connection. Never delegate this second
+  // lookup back to the system resolver.
+  const pinned = addresses[0];
+  const lookup = (requestedHost, options, callback) => {
+    if (stripIpBrackets(requestedHost).toLowerCase() !== hostname) {
+      callback(new Error('Unexpected hostname while connecting to Tally'));
+      return;
+    }
+    if (options && options.all) callback(null, [{ address: pinned.address, family: pinned.family }]);
+    else callback(null, pinned.address, pinned.family);
+  };
+  return {
+    url: url.toString(),
+    httpAgent: new http.Agent({ lookup, keepAlive: false }),
+    httpsAgent: new https.Agent({ lookup, keepAlive: false }),
+  };
 }
 
 // Tally XML dates are YYYYMMDD. Reject nonsense here instead of handing an
@@ -97,9 +190,25 @@ function dateFilter(from, to) {
   if (from && !valid(from)) throw new HttpError(400, 'Invalid from date. Use YYYY-MM-DD.');
   if (to && !valid(to)) throw new HttpError(400, 'Invalid to date. Use YYYY-MM-DD.');
   return {
-    ...(from && { gte: new Date(`${from}T00:00:00`) }),
-    ...(to && { lt: dayjs(to).add(1, 'day').startOf('day').toDate() }),
+    ...(from && { gte: localDayStart(from) }),
+    ...(to && { lt: localDayStart(to, 1) }),
   };
+}
+
+function boundedVoucherDateFilter(from, to) {
+  if (!from || !to) {
+    throw new HttpError(400, 'Voucher exports require both from and to dates (YYYY-MM-DD)');
+  }
+  const filter = dateFilter(from, to);
+  const fromDay = localDayStart(from);
+  const toDay = localDayStart(to);
+  if (toDay < fromDay) throw new HttpError(400, 'The to date must be on or after the from date');
+  const days = (Date.UTC(toDay.getFullYear(), toDay.getMonth(), toDay.getDate())
+    - Date.UTC(fromDay.getFullYear(), fromDay.getMonth(), fromDay.getDate())) / 86400000 + 1;
+  if (days > MAX_TALLY_VOUCHER_DAYS) {
+    throw new HttpError(400, `Voucher exports are limited to ${MAX_TALLY_VOUCHER_DAYS} days per request`);
+  }
+  return filter;
 }
 
 async function exportMasters(req, res) {
@@ -110,19 +219,29 @@ async function exportMasters(req, res) {
   let messages = '';
 
   if (type === 'parties') {
-    data = await prisma.party.findMany({ where: { isActive: true } });
-    messages = data.map((party) => ledgerXml(party, config.ledgerParent.CUSTOMER)).join('\n');
+    data = await prisma.party.findMany({
+      where: { isActive: true }, orderBy: { id: 'asc' }, take: MAX_TALLY_EXPORT_ROWS + 1,
+    });
+    if (data.length > MAX_TALLY_EXPORT_ROWS) {
+      throw new HttpError(413, `Tally master export is limited to ${MAX_TALLY_EXPORT_ROWS} rows`);
+    }
+    messages = makeBoundedXml(data, (party) => ledgerXml(party, config.ledgerParent.CUSTOMER), {
+      reportName: 'All Masters', namespace: config.namespace,
+    });
   } else if (type === 'items') {
     data = await prisma.item.findMany({
-      where: { isActive: true },
+      where: { isActive: true }, orderBy: { id: 'asc' }, take: MAX_TALLY_EXPORT_ROWS + 1,
       include: { uom: { select: { code: true } } },
     });
-    messages = data.map(stockItemXml).join('\n');
+    if (data.length > MAX_TALLY_EXPORT_ROWS) {
+      throw new HttpError(413, `Tally master export is limited to ${MAX_TALLY_EXPORT_ROWS} rows`);
+    }
+    messages = makeBoundedXml(data, stockItemXml, { reportName: 'All Masters', namespace: config.namespace });
   } else {
     throw new HttpError(400, 'Invalid type. Use: parties, items');
   }
 
-  const xml = envelope(messages, { reportName: 'All Masters', namespace: config.namespace });
+  const xml = messages;
   await audit(req, 'tallyExport', type, null, { count: data.length, version });
   res.set('Content-Type', 'application/xml; charset=utf-8');
   res.send(xml);
@@ -136,23 +255,36 @@ async function exportVouchers(req, res) {
   let messages = '';
 
   if (type === 'invoices') {
+    const invoiceDate = boundedVoucherDateFilter(from, to);
     data = await prisma.invoice.findMany({
       where: {
-        date: dateFilter(from, to),
+        date: invoiceDate,
         status: { in: ['ISSUED', 'PAID', 'PARTIALLY_PAID'] },
       },
       include: {
         party: { select: { code: true, name: true, gstin: true } },
-        lines: { include: { item: { select: { code: true, name: true, hsnCode: true, gstRate: true } } } },
+        lines: {
+          orderBy: { id: 'asc' }, take: MAX_INVOICE_LINES + 1,
+          include: { item: { select: { code: true, name: true, hsnCode: true, gstRate: true } } },
+        },
       },
       orderBy: [{ date: 'asc' }, { id: 'asc' }],
+      take: MAX_TALLY_EXPORT_ROWS + 1,
     });
-    messages = data.map((invoice) => voucherXml(invoice, tallyLedgerConfig())).join('\n');
+    if (data.length > MAX_TALLY_EXPORT_ROWS) {
+      throw new HttpError(413, `Tally voucher export is limited to ${MAX_TALLY_EXPORT_ROWS} invoices per request`);
+    }
+    if (data.some((invoice) => invoice.lines.length > MAX_INVOICE_LINES)) {
+      throw new HttpError(413, `Tally voucher export is limited to ${MAX_INVOICE_LINES} lines per invoice`);
+    }
+    messages = makeBoundedXml(data, (invoice) => voucherXml(invoice, tallyLedgerConfig()), {
+      reportName: 'Vouchers', namespace: config.namespace,
+    });
   } else {
     throw new HttpError(400, 'Invalid type. Use: invoices');
   }
 
-  const xml = envelope(messages, { reportName: 'Vouchers', namespace: config.namespace });
+  const xml = messages;
   await audit(req, 'tallyExport', type, null, { count: data.length, from, to, version });
   res.set('Content-Type', 'application/xml; charset=utf-8');
   res.send(xml);
@@ -161,26 +293,30 @@ async function exportVouchers(req, res) {
 async function syncToTally(req, res) {
   const { endpoint, data, version = 'prime2.1' } = req.body;
   const axios = require('axios');
-  const MAX_XML_BYTES = 5 * 1024 * 1024;
+  let agents = null;
 
   try {
     if (typeof data !== 'string' || !data.trim()) {
       throw new HttpError(400, 'Provide the XML to push in the `data` field');
     }
-    if (Buffer.byteLength(data, 'utf8') > MAX_XML_BYTES) {
+    if (Buffer.byteLength(data, 'utf8') > MAX_TALLY_XML_BYTES) {
       throw new HttpError(400, 'Tally XML is larger than 5 MB — split the export into smaller batches');
     }
     const config = getTallyConfig(version);
-    const tallyEndpoint = assertAllowedTallyEndpoint(endpoint || env.TALLY_ENDPOINT);
+    agents = await resolveAllowedTallyEndpoint(endpoint || env.TALLY_ENDPOINT);
+    const tallyEndpoint = agents.url;
 
-    // maxRedirects: 0 is essential. The host check above is useless if axios
-    // follows a 302 from a LAN host to 169.254.169.254 or a public address.
+    // Redirects and environment proxies are disabled. The custom agent pins
+    // DNS to the private address validated above, closing DNS-rebinding SSRF.
     const response = await axios.post(tallyEndpoint, data, {
       headers: { 'Content-Type': 'application/xml' },
       timeout: 30000,
       maxRedirects: 0,
-      maxContentLength: MAX_XML_BYTES,
-      maxBodyLength: MAX_XML_BYTES,
+      maxContentLength: MAX_TALLY_XML_BYTES,
+      maxBodyLength: MAX_TALLY_XML_BYTES,
+      httpAgent: agents.httpAgent,
+      httpsAgent: agents.httpsAgent,
+      proxy: false,
     });
 
     // Tally can return HTTP 200 even when an import failed. Do not report
@@ -214,8 +350,11 @@ async function syncToTally(req, res) {
       success: false,
       message: 'Failed to sync to Tally',
       error: error.message,
-      note: 'Ensure Tally is running, HTTP/ODBC is enabled on port 9000, and the ledger names match.',
+      note: 'Ensure Tally is running on the configured private host and port, and the ledger names match.',
     });
+  } finally {
+    agents?.httpAgent.destroy();
+    agents?.httpsAgent.destroy();
   }
 }
 
@@ -233,5 +372,5 @@ async function getVersions(req, res) {
 module.exports = {
   exportMasters, exportVouchers, syncToTally, getVersions,
   // exported for unit tests of the SSRF / date guards
-  assertAllowedTallyEndpoint, dateFilter,
+  assertAllowedTallyEndpoint, resolveAllowedTallyEndpoint, dateFilter, boundedVoucherDateFilter,
 };

@@ -97,7 +97,9 @@ const authLimiter = rateLimit({
       message: 'Too many attempts. Please wait a few minutes and try again.',
     }),
 });
-app.use(['/api/auth/login', '/api/auth/otp/request', '/api/auth/otp/verify'], authLimiter);
+app.use([
+  '/api/auth/login', '/api/auth/otp/request', '/api/auth/otp/verify', '/api/auth/password/reset',
+], authLimiter);
 
 // Business uploads are private. They are served only by the attachment and
 // quotation-image APIs, which check authentication and document permissions.
@@ -113,12 +115,11 @@ app.use((_req, res, next) => {
   next();
 });
 
-// Exports and generated documents are the expensive endpoints: each one runs a
-// wide query (capped at 5,000 rows) or renders a PDF, so they are the obvious
-// way to tie up the single API process. A human runs a handful of reports in a
-// sitting; a script runs thousands. This is the only global limit — an IP-wide
-// cap on the whole API would be an outage waiting to happen, because the
-// entire plant reaches the server from one NAT address.
+// Exports and generated documents are expensive endpoints: each one runs a
+// bounded query or renders a PDF/XML payload, so they are an obvious way to tie
+// up the single API process. A human runs a handful in a sitting; a script runs
+// thousands. This is the only global limit — an IP-wide cap on the whole API
+// would be an outage waiting to happen, because the plant shares one NAT address.
 const exportLimiter = rateLimit({
   windowMs: 5 * 60 * 1000,
   max: env.NODE_ENV === 'production' ? 60 : 1000,
@@ -131,7 +132,7 @@ const exportLimiter = rateLimit({
       message: 'Too many exports in a short time. Please wait a few minutes before downloading more.',
     }),
 });
-app.use('/api/reports', exportLimiter);
+app.use(['/api/reports', '/api/tally'], exportLimiter);
 
 // health
 app.get('/health', (_req, res) => res.json({ ok: true, ts: new Date().toISOString() }));

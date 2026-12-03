@@ -101,9 +101,21 @@ describe('Tally export and sync', () => {
     expect(res.text).toContain('<VOUCHERNUMBER>INV-26-00007</VOUCHERNUMBER>');
   });
 
-  it('rejects a malformed date with 400, not a Prisma 500', async () => {
-    const res = await auth(request(app).get('/api/tally/export/vouchers?type=invoices&from=not-a-date'));
-    expect(res.status).toBe(400);
+  it('requires a bounded date range before running a voucher query', async () => {
+    const missing = await auth(request(app).get('/api/tally/export/vouchers?type=invoices'));
+    expect(missing.status).toBe(400);
+    expect(getDb().calls('invoice.findMany')).toHaveLength(0);
+
+    const malformed = await auth(request(app).get('/api/tally/export/vouchers?type=invoices&from=not-a-date&to=2026-03-31'));
+    expect(malformed.status).toBe(400);
+    expect(getDb().calls('invoice.findMany')).toHaveLength(0);
+  });
+
+  it('caps invoice count and requested line count before building XML', async () => {
+    getDb().when('invoice.findMany', Array.from({ length: 501 }, (_, index) => ({ ...invoice, id: index + 1 })));
+    const tooMany = await auth(request(app).get('/api/tally/export/vouchers?type=invoices&from=2026-03-01&to=2026-03-31'));
+    expect(tooMany.status).toBe(413);
+    expect(getDb().calls('invoice.findMany')[0][0].take).toBe(501);
   });
 
   it('refuses to sync to a public endpoint (SSRF guard)', async () => {
@@ -120,6 +132,40 @@ describe('Tally export and sync', () => {
     const res = await auth(request(app).post('/api/tally/sync').send({ endpoint, data: '<ENVELOPE/>' }));
     expect(res.status).toBe(400);
     expect(post).not.toHaveBeenCalled();
+  });
+
+  it('rejects mixed private and public DNS answers before making an outbound request', async () => {
+    vi.spyOn(require('node:dns').promises, 'lookup').mockResolvedValue([
+      { address: '192.168.1.30', family: 4 },
+      { address: '198.51.100.25', family: 4 },
+    ]);
+    const post = vi.spyOn(require('axios'), 'post');
+    const res = await auth(request(app).post('/api/tally/sync').send({
+      endpoint: 'http://tally.local:9000', data: '<ENVELOPE/>',
+    }));
+    expect(res.status).toBe(400);
+    expect(post).not.toHaveBeenCalled();
+  });
+
+  it('pins the Tally socket to the validated private DNS address', async () => {
+    vi.spyOn(require('node:dns').promises, 'lookup').mockResolvedValue([
+      { address: '192.168.1.30', family: 4 },
+    ]);
+    vi.spyOn(require('axios'), 'post').mockImplementation((_url, _data, config) => new Promise((resolve, reject) => {
+      expect(config.proxy).toBe(false);
+      expect(config.maxRedirects).toBe(0);
+      config.httpAgent.options.lookup('tally.local', {}, (error, address, family) => {
+        if (error) return reject(error);
+        expect(address).toBe('192.168.1.30');
+        expect(family).toBe(4);
+        resolve({ data: '<ENVELOPE><RESPONSE>ok</RESPONSE></ENVELOPE>' });
+      });
+    }));
+    const res = await auth(request(app).post('/api/tally/sync').send({
+      endpoint: 'http://tally.local:9000', data: '<ENVELOPE/>',
+    }));
+    expect(res.status).toBe(200);
+    expect(res.body.success).toBe(true);
   });
 
   it.each(['<RESPONSE><ERRORS>1</ERRORS></RESPONSE>', '<RESPONSE><ERRORS>001</ERRORS></RESPONSE>', '<RESPONSE><LINEERROR>Ledger not found</LINEERROR></RESPONSE>'])('does not report success for a Tally import error', async (data) => {

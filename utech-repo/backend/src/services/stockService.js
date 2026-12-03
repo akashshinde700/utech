@@ -64,11 +64,24 @@ async function moveCompanyStock({
     data: {
       itemId, date, refType, refId, qtyIn: inQty, qtyOut: outQty, balance, notes,
       ownerType: 'COMPANY',
+      createdById: req?.user?.id ?? null,
     },
   });
 
-  if (!skipAudit && auditAction && auditEntity) {
-    await audit(req, auditAction, auditEntity, refId, { itemId, qtyIn, qtyOut, balance }, tx);
+  // Every authenticated company-stock movement has both a stable ledger actor
+  // and a required audit entry in the same transaction. `skipAudit` suppresses
+  // the document-level duplicate, not this traceability record.
+  if (req?.user) {
+    const hasDocumentAudit = !skipAudit && auditAction && auditEntity;
+    await audit(
+      req,
+      hasDocumentAudit ? auditAction : 'stockMovement',
+      hasDocumentAudit ? auditEntity : 'StockLedger',
+      hasDocumentAudit ? refId : ledger.id,
+      { ledgerId: ledger.id, itemId, refType, refId, qtyIn: inQty, qtyOut: outQty, balance },
+      tx,
+      { required: true },
+    );
   }
 
   return ledger;
@@ -158,7 +171,7 @@ async function lockCustomerLot(tx, lotId) {
 // Item.currentStock, only the lot and its own StockLedger rows.
 async function moveCustomerMaterial({
   tx, lotId, date = new Date(), refType, refId = null, qtyIn = 0, qtyOut = 0,
-  weightIn = null, weightOut = null, notes = null,
+  weightIn = null, weightOut = null, notes = null, req = null,
 }) {
   const inQty = Number(qtyIn);
   const outQty = Number(qtyOut);
@@ -200,13 +213,23 @@ async function moveCustomerMaterial({
     if (weightBalance !== previous) await tx.customerMaterialLot.update({ where: { id: lotId }, data: { currentWeight: weightBalance } });
   }
 
-  return tx.stockLedger.create({
+  const ledger = await tx.stockLedger.create({
     data: {
       itemId: lot.itemId || null, date, refType, refId, qtyIn: inQty, qtyOut: outQty, balance,
       weightIn: inWeight, weightOut: outWeight, weightBalance, notes,
       ownerType: 'CUSTOMER', customerMaterialLotId: lotId,
+      createdById: req?.user?.id ?? null,
     },
   });
+  if (req?.user) {
+    // Customer-owned quantities are still business stock movements: retain the
+    // actor and a required ledger-level audit in the same transaction.
+    await audit(req, 'stockMovement', 'StockLedger', ledger.id, {
+      ledgerId: ledger.id, lotId, refType, refId, qtyIn: inQty, qtyOut: outQty,
+      weightIn: inWeight, weightOut: outWeight, balance, weightBalance,
+    }, tx, { required: true });
+  }
+  return ledger;
 }
 
 // Comparator shared by the Items list "low stock" filter and the dashboard

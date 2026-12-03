@@ -29,12 +29,33 @@ const otpRequestSchema = z.object({
 const otpVerifySchema = z.object({
   email: normalizedEmail,
   code: z.string().length(6),
-  purpose: z.enum(['login', 'reset', 'verify']).default('login'),
+  // Password reset must use the atomic completion route below; verifying a
+  // reset code alone is not a successful recovery.
+  purpose: z.enum(['login', 'verify']).default('login'),
 });
+
+const strongPassword = z.string()
+  .min(8, 'Password must be at least 8 characters')
+  .max(72, 'Password must be at most 72 characters')
+  .refine((value) => /[A-Za-z]/.test(value) && /[0-9]/.test(value), {
+    message: 'Password must contain at least one letter and one number',
+  })
+  .refine((value) => Buffer.byteLength(value, 'utf8') <= 72, {
+    message: 'Password is too long for the configured password hash',
+  });
 
 const changePasswordSchema = z.object({
   currentPassword: z.string().min(6),
-  newPassword: z.string().min(8),
+  newPassword: strongPassword,
 });
 
-module.exports = { loginSchema, registerSchema, otpRequestSchema, otpVerifySchema, changePasswordSchema };
+const passwordResetSchema = z.object({
+  email: normalizedEmail,
+  code: z.string().length(6),
+  newPassword: strongPassword,
+});
+
+module.exports = {
+  loginSchema, registerSchema, otpRequestSchema, otpVerifySchema,
+  changePasswordSchema, passwordResetSchema,
+};

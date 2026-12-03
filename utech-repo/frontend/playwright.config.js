@@ -28,7 +28,7 @@ export default defineConfig({
   webServer: useDemo ? [
     {
       command: 'node src/server.js', cwd: backendDir,
-      env: { ...process.env, USE_IN_MEMORY_DB: '1', NODE_ENV: 'test', PORT: '4101', COMPANY_STATE_CODE: '27' },
+      env: { ...process.env, USE_IN_MEMORY_DB: '1', NODE_ENV: 'test', PORT: '4101', COMPANY_STATE_CODE: '27', SMTP_HOST: '', SMTP_USER: '', SMTP_PASS: '' },
       url: 'http://127.0.0.1:4101/health', reuseExistingServer: false, timeout: 60000,
     },
     {

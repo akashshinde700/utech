@@ -96,7 +96,12 @@ function createFakePrisma() {
       for (const p of arg) out.push(await p);
       return out;
     },
-    async $queryRaw() { record('$queryRaw', Array.from(arguments)); return []; },
+    async $queryRaw() {
+      const args = Array.from(arguments);
+      record('$queryRaw', args);
+      const programmed = responses.get('$queryRaw');
+      return programmed ? programmed(args) : [];
+    },
     async $queryRawUnsafe() { record('$queryRawUnsafe', Array.from(arguments)); return []; },
     async $executeRaw() { record('$executeRaw', Array.from(arguments)); return 0; },
     async $executeRawUnsafe() { record('$executeRawUnsafe', Array.from(arguments)); return 0; },
@@ -133,7 +138,12 @@ function createFakePrisma() {
   // stubs and the call log, so tx.* calls inside a controller are programmable
   // and assertable exactly like prisma.* calls.
   const txApi = {
-    async $queryRaw() { record('$queryRaw', Array.from(arguments)); return []; },
+    async $queryRaw() {
+      const args = Array.from(arguments);
+      record('$queryRaw', args);
+      const programmed = responses.get('$queryRaw');
+      return programmed ? programmed(args) : [];
+    },
     async $executeRaw() { record('$executeRaw', Array.from(arguments)); return 0; },
     async $queryRawUnsafe() { record('$queryRawUnsafe', Array.from(arguments)); return []; },
     async $executeRawUnsafe() { record('$executeRawUnsafe', Array.from(arguments)); return 0; },

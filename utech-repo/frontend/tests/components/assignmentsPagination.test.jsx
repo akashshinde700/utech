@@ -78,6 +78,17 @@ describe('the assignments list is paged, not truncated', () => {
     expect(await screen.findByText(/drawing-21.pdf/)).toBeInTheDocument();
   });
 
+  it('sends the same visibility filters to stats and the assignment list', async () => {
+    const api = mockApi({ total: 45 });
+    renderPage();
+    await waitFor(() => expect(api.get).toHaveBeenCalledWith('/assignments/stats', expect.anything()));
+
+    const listCall = api.get.mock.calls.find((call) => call[0] === '/assignments');
+    const statsCall = api.get.mock.calls.find((call) => call[0] === '/assignments/stats');
+    expect(statsCall[1].params).toEqual({ assignedToId: 'me' });
+    expect(listCall[1].params).toMatchObject(statsCall[1].params);
+  });
+
   it('goes back to page one when the tab changes', async () => {
     const api = mockApi({ total: 45 });
     const user = userEvent.setup();
@@ -89,6 +100,8 @@ describe('the assignments list is paged, not truncated', () => {
     await waitFor(() => {
       const last = api.get.mock.calls.filter((c) => c[0] === '/assignments').at(-1);
       expect(last[1].params).toMatchObject({ page: 1, assignedById: 'me' });
+      const lastStats = api.get.mock.calls.filter((c) => c[0] === '/assignments/stats').at(-1);
+      expect(lastStats[1].params).toEqual({ assignedById: 'me' });
     });
   });
 });

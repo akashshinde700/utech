@@ -121,7 +121,7 @@ async function create(req, res) {
     await stockService.moveCustomerMaterial({
       tx, lotId: created.id, date: created.receivedDate,
       refType: 'CUSTOMER_INWARD', refId: created.id, qtyIn: created.qty,
-      weightIn: created.weight, notes: `Inward ${created.inwardNumber}`,
+      weightIn: created.weight, notes: `Inward ${created.inwardNumber}`, req,
     });
     return created;
   }, { isolationLevel: 'ReadCommitted' });
@@ -212,12 +212,13 @@ async function reconcileWeight(req, res) {
     if (req.body.weight < reserved.weight) throw new HttpError(400, 'Measured weight is below existing job-card reservations');
     const availableQty = await stockService.getCustomerLotAvailableQty(tx, id);
     const updated = await tx.customerMaterialLot.update({ where: { id }, data: { currentWeight: req.body.weight }, include: INCLUDE });
-    await tx.stockLedger.create({ data: {
+    const ledger = await tx.stockLedger.create({ data: {
       itemId: existing.itemId || null, date: new Date(), refType: 'CUSTOMER_WEIGHT_RECONCILE', refId: id,
       qtyIn: 0, qtyOut: 0, balance: availableQty, weightBalance: req.body.weight,
       notes: req.body.reason, ownerType: 'CUSTOMER', customerMaterialLotId: id,
+      createdById: req?.user?.id ?? null,
     } });
-    await audit(req, 'reconcileWeight', 'CustomerMaterialLot', id, { previous: existing.currentWeight, measured: req.body.weight, reason: req.body.reason }, tx, { required: true });
+    await audit(req, 'reconcileWeight', 'CustomerMaterialLot', id, { ledgerId: ledger.id, previous: existing.currentWeight, measured: req.body.weight, reason: req.body.reason }, tx, { required: true });
     return updated;
   }, { isolationLevel: 'ReadCommitted' });
   res.json(lot);
@@ -230,7 +231,7 @@ async function disposition(req, res, { refType, toStatus, auditAction }) {
     await stockService.lockCustomerLot(tx, id);
     const existing = await tx.customerMaterialLot.findUnique({ where: { id } });
     if (!existing) throw new HttpError(404, 'Customer material lot not found');
-    await stockService.moveCustomerMaterial({ tx, lotId: id, refType, refId: id, qtyOut: qty, weightOut: weight, notes });
+    await stockService.moveCustomerMaterial({ tx, lotId: id, refType, refId: id, qtyOut: qty, weightOut: weight, notes, req });
     const remaining = await stockService.getCustomerLotAvailableQty(tx, id);
     // Zero on-hand does not close a lot while other material is at a vendor.
     const outstanding = remaining <= 0 ? await tx.jobworkChallan.count({

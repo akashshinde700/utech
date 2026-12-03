@@ -23,7 +23,7 @@ Set these in `backend/.env` (see `.env.example`):
 | `COMPANY_NAME`, `COMPANY_ADDRESS`, `COMPANY_EMAIL`, `COMPANY_PHONE` | `SellerDtls` of GST INV-01 |
 | `COMPANY_CITY`, `COMPANY_PINCODE` | Seller city/pin on GST INV-01 (optional but recommended) |
 | `TALLY_ENDPOINT` | Default local Tally XML server, normally `http://localhost:9000` |
-| `TALLY_SALES_LEDGER`, `TALLY_CGST_LEDGER`, `TALLY_SGST_LEDGER`, `TALLY_IGST_LEDGER` | Ledger names written into imported sales vouchers; must exist in the Tally company |
+| `TALLY_SALES_LEDGER`, `TALLY_CGST_LEDGER`, `TALLY_SGST_LEDGER`, `TALLY_IGST_LEDGER`, `TALLY_ROUNDOFF_LEDGER` | Ledger names written into imported sales vouchers; must exist in the Tally company |
 
 ## 2. Endpoints and UI
 
@@ -75,20 +75,29 @@ Exports are complete `ENVELOPE → BODY → IMPORTDATA → REQUESTDATA → TALLY
 documents with `TALLYREQUEST=Import Data`, so they can be imported from Tally's
 Import Data screen as well as posted to its HTTP server. Dates are `YYYYMMDD`.
 Sales vouchers contain flat `ALLINVENTORYENTRIES.LIST` and
-`LEDGERENTRIES.LIST` nodes, a party debit for the gross invoice value, and
-balancing Sales + CGST/SGST/IGST credits. `Tally.ERP 9` (UDF namespace) and
-Tally Prime 2.0/2.1 are selectable with `?version=`.
+`LEDGERENTRIES.LIST` nodes, a party debit for the rounded gross invoice value,
+and balancing Sales + CGST/SGST/IGST + round-off entries. Positive round-off
+credits the configured `TALLY_ROUNDOFF_LEDGER`; negative round-off debits it.
+`Tally.ERP 9` (UDF namespace) and Tally Prime 2.0/2.1 are selectable with
+`?version=`.
 
 ## 4. Safety properties covered by tests
 
-- A missing or malformed period returns 400 before any query runs; a month with
-  more than 5,000 documents is refused instead of exported partially.
+- GST report ranges are validated before querying; their report-specific cap is
+  5,000 rows. Tally vouchers require both dates, allow at most 92 days, 500
+  invoices, 100 lines per invoice and 5 MiB of final XML. Master exports cap at
+  500 rows and 5 MiB. Oversized requests return 400/413 rather than partial
+  downloads.
 - Tax amounts on GSTR-1 lines reconcile exactly to the invoice header.
-- XML is escaped and the Tally envelope/flatrate ledger structure is asserted.
-- The Tally sync rejects public endpoints, URLs with credentials and oversized
-  payloads, and disables HTTP redirects so a LAN host cannot bounce the POST
-  to a public or link-local address.
-- Every export writes an `AuditLog` row with user, period/count and version.
+- XML escaping, Tally envelope/flat list structure and positive/negative
+  round-off balancing entries are asserted.
+- Tally sync limits target hosts to private addresses on the configured port,
+  resolves hostnames once, rejects any mixed/public DNS answer and pins the
+  socket to the validated private IP. Redirects and environment proxies are
+  disabled; URLs with credentials and oversized XML are rejected.
+- Export routes are rate-limited separately from ordinary API traffic, and
+  every completed export writes an `AuditLog` row with user, period/count and
+  version.
 
 Run them with:
 
@@ -100,9 +109,12 @@ cd frontend && npm test -- tests/components/gstAndEinvoiceDownloads.test.jsx
 ## 5. Direct push to Tally (`POST /api/tally/sync`)
 
 Tally must be running with its XML/HTTP server enabled (usually
-`http://<tally-machine>:9000`) on the same LAN. The endpoint must be a private
-LAN address or the configured `TALLY_ENDPOINT`; public URLs, link-local
-addresses and credentials in the URL are rejected. Redirects are disabled.
+`http://<tally-machine>:9000`) on the same LAN. The target port must match the
+configured `TALLY_ENDPOINT` port (normally 9000). A hostname must resolve only
+to private LAN addresses; public/mixed DNS answers, link-local/metadata
+addresses, public URLs and credentials in the URL are rejected. The backend
+pins the socket to the address it validated, and redirects and environment
+proxies are disabled to prevent DNS-rebinding and proxy bypass.
 Send the XML produced by one of the export endpoints as the `data` string:
 
 ```json

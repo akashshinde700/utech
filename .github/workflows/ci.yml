@@ -82,10 +82,14 @@ jobs:
           cache: npm
           cache-dependency-path: utech-repo/backend/package-lock.json
       - run: npm ci
+      - name: Generate Prisma client for MySQL integration checks
+        run: npx prisma generate
       - name: Replay every migration from an empty database
         run: npx prisma migrate deploy
       - name: The result must match schema.prisma exactly
         run: npx prisma migrate diff --from-url "$DATABASE_URL" --to-schema-datamodel prisma/schema.prisma --exit-code
+      - name: Exercise transaction and concurrency behavior on real MySQL
+        run: node tests/integration/mysql-transactions.js
       - name: Seed, then re-derive every cached total
         run: |
           npm run prisma:seed

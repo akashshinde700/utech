@@ -64,4 +64,32 @@ describe('customer-material concurrent movements', () => {
     expect(results.find((r) => r.status === 'rejected').reason.message).toMatch(/Insufficient quantity/);
     expect(db.movements.reduce((sum, r) => sum + r.qtyIn - r.qtyOut, 0)).toBe(40);
   });
+
+  it('records the actor and a required audit for customer-owned ledger movements', async () => {
+    const auditEvents = [];
+    let movementData;
+    const tx = {
+      async $queryRaw() { return [{ id: 7 }]; },
+      customerMaterialLot: {
+        async findUnique() { return { id: 7, inwardNumber: 'TEST-INWARD', itemId: null, currentWeight: null }; },
+      },
+      customerMaterialAllocation: { async aggregate() { return { _sum: { qty: 0, weight: 0 } }; } },
+      stockLedger: {
+        async aggregate() { return { _sum: { qtyIn: 10, qtyOut: 0 } }; },
+        async create({ data }) { movementData = data; return { id: 101, ...data }; },
+      },
+      auditLog: { async create({ data }) { auditEvents.push(data); return data; } },
+    };
+
+    const movement = await moveCustomerMaterial({
+      tx, lotId: 7, refType: 'CUSTOMER_DISPATCH', qtyOut: 2,
+      req: { user: { id: 42 }, ip: '127.0.0.1' },
+    });
+
+    expect(movementData.createdById).toBe(42);
+    expect(movement.createdById).toBe(42);
+    expect(auditEvents).toMatchObject([{
+      userId: 42, action: 'stockMovement', entity: 'StockLedger', entityId: 101,
+    }]);
+  });
 });

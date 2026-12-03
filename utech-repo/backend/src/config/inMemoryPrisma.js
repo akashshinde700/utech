@@ -929,7 +929,15 @@ function createInMemoryPrisma(schemaPath) {
     },
     async $connect() {},
     async $disconnect() {},
-    async $queryRaw() { return []; },
+    async $queryRaw(strings) {
+      const sql = Array.isArray(strings) ? strings.join('?') : String(strings || '');
+      // The in-memory adapter serializes every interactive transaction through
+      // txChain, so MySQL advisory locks are unnecessary here. Acknowledge the
+      // OTP lock calls; row-lock queries remain harmless no-ops in this demo DB.
+      if (/\bGET_LOCK\s*\(/i.test(sql)) return [{ acquired: 1 }];
+      if (/\bRELEASE_LOCK\s*\(/i.test(sql)) return [{ released: 1 }];
+      return [];
+    },
     async $executeRaw() { return 0; },
   };
 

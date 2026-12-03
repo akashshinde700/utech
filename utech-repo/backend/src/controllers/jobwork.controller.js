@@ -92,7 +92,7 @@ async function create(req, res) {
       if (isCustomerOwned) {
         await stockService.moveCustomerMaterial({
           tx, lotId: rest.customerMaterialLotId, date: new Date(rest.date),
-          refType: 'JOBWORK_OUT', refId: created.id, qtyOut: l.qtySent, weightOut: l.weightSent,
+          refType: 'JOBWORK_OUT', refId: created.id, qtyOut: l.qtySent, weightOut: l.weightSent, req,
         });
       } else {
         await stockService.moveCompanyStock({
@@ -170,7 +170,7 @@ async function receive(req, res) {
         if (isCustomerOwned) {
           await stockService.moveCustomerMaterial({
             tx, lotId: challan.customerMaterialLotId, date: new Date(),
-            refType: 'JOBWORK_IN', refId: id, qtyIn: qtyReceived, weightIn: upd.weightReceived,
+            refType: 'JOBWORK_IN', refId: id, qtyIn: qtyReceived, weightIn: upd.weightReceived, req,
           });
         } else {
           // a company-owned line without an item cannot move stock — the old
@@ -197,7 +197,7 @@ async function receive(req, res) {
           await stockService.moveCustomerMaterial({
             tx, lotId: challan.customerMaterialLotId, date: new Date(),
             refType: 'JOBWORK_IN', refId: id, qtyIn: qtyRejected, weightIn: upd.weightRejected,
-            notes: `Jobwork ${challan.number} line ${line.id} rejected by vendor`,
+            notes: `Jobwork ${challan.number} line ${line.id} rejected by vendor`, req,
           });
         } else {
           if (!line.itemId) throw new HttpError(400, `Line ${line.id} has no catalog item to receive stock against`);
@@ -258,7 +258,7 @@ async function remove(req, res) {
       if (outstanding <= 0) continue;
       if (isCustomerOwned) {
         await stockService.moveCustomerMaterial({
-          tx, lotId: challan.customerMaterialLotId, refType: 'JOBWORK_CANCEL', refId: id, qtyIn: outstanding,
+          tx, lotId: challan.customerMaterialLotId, refType: 'JOBWORK_CANCEL', refId: id, qtyIn: outstanding, req,
         });
       } else {
         // legacy description-only company lines never moved any stock out, so
