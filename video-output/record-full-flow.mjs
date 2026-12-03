@@ -1,31 +1,47 @@
-// Full ERP walkthrough recorder — 13 chapters, one continuous run.
+// Full ERP walkthrough recorder — 13 chapters + full module coverage, one run.
 // Records the UI at 1600x1000 (webm per attempt in full-video/), keeps a chapter
 // timeline in full-timeline.json and every created id in full-setup.json.
+// Every chapter carries an on-screen Hinglish caption (same overlay as
+// frontend/e2e/walkthrough-update.spec.js) so the video is self-explanatory.
 //
 // Chapters:
 //   00 setup                — API-only seeding (users, items)
-//   01 foundation           — sign-in, masters tour
-//   02 quotation            — NEW: quote -> sent -> accepted -> convert to invoice
+//   01 foundation           — sign-in + MASTERS TOUR (parties, items, users, roles,
+//                             departments, processes, machines, BOM)
+//   01b metal-calculator    — weight/rate calculator for any section
+//   02 quotation            — quote -> sent -> accepted -> convert to invoice
 //   03 project-form         — jobcard + 3 drawing PDFs + engineer
 //   04 assignment           — PE hands the drawing to the Fabrication head
 //   05 task-progress        — head -> task -> operator completes -> assignment closes
+//                             + operator home (My Projects) view
 //   06 production-stock     — batch consumes raw stock, books 50 finished pcs
+//                             + production plan + shifts
 //   07 defect-flow          — FAIL inspection reopens, rework clears with PASS
-//   08 jobwork              — NEW: customer material inward -> challan -> receive back
+//                             + quality certificate
+//   08 jobwork              — customer material inward -> challan -> receive back
 //   09 vendor-flow          — VWO -> PO -> approve -> GRN -> purchase return
+//                             + purchase suggestions + back orders
 //   10 dispatch-invoice     — invoice -> challan -> e-way bill JSON
-//   11 sales-return-expense — NEW: 5 pcs back from customer + expense booked
+//   11 sales-return-expense — 5 pcs back from customer + expense booked
+//                             + customer 360 (party overview)
 //   12 vendor-portal        — vendor login, scorecard, PO acknowledgement
-//   13 complete-reports     — project completes, GST ITC + email outbox + dashboard
+//   13 complete-reports     — project completes, reports, receivables aging,
+//                             4 analytics pages, GST ITC + email outbox + dashboard
 import { chromium as _chromium } from 'playwright';
 import chromiumPkg from '@sparticuz/chromium';
 import fs from 'fs';
 import path from 'path';
 import os from 'os';
+import { fileURLToPath } from 'node:url';
 
-const API = 'http://127.0.0.1:4109';
-const UI = 'http://127.0.0.1:5190';
-const ROOT = path.dirname(new URL(import.meta.url).pathname);
+// The stack this records is a throwaway one, brought up by run-stack.mjs. Both
+// ports are overridable so the recorder never collides with a dev server.
+const API = process.env.REC_API || 'http://127.0.0.1:4109';
+const UI = process.env.REC_UI || 'http://127.0.0.1:5190';
+// new URL(import.meta.url).pathname yields "/C:/Users/..." on Windows, which
+// every fs call then rejects with ENOENT. fileURLToPath is the portable form,
+// and it is what frontend/playwright.config.js in this repo already uses.
+const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const PDFS = path.join(ROOT, 'sample-pdfs');
 const VIDEO_DIR = path.join(ROOT, 'full-video');
 fs.mkdirSync(VIDEO_DIR, { recursive: true });
@@ -76,6 +92,27 @@ async function go(pathname) {
   await sleep(900);
 }
 
+// on-screen Hinglish caption — the same overlay style e2e/walkthrough-update.spec.js
+// uses, so the walkthrough explains itself without an external voice track
+async function caption(text, wait = 2600) {
+  await page.evaluate((message) => {
+    let box = document.getElementById('walkthrough-caption');
+    if (!box) {
+      box = document.createElement('div');
+      box.id = 'walkthrough-caption';
+      Object.assign(box.style, {
+        position: 'fixed', zIndex: '2147483647', bottom: '18px', left: '50%',
+        transform: 'translateX(-50%)', background: 'rgba(13, 25, 44, .94)', color: '#fff',
+        padding: '14px 24px', borderRadius: '12px', maxWidth: '88vw', textAlign: 'center',
+        font: '600 19px Arial, sans-serif', boxShadow: '0 4px 20px #0005', pointerEvents: 'none',
+      });
+      document.body.appendChild(box);
+    }
+    box.textContent = message;
+  }, text);
+  await sleep(wait);
+}
+
 // programmatic user switch through the app's real auth keys (src/store/auth.js)
 async function switchUser(token, user) {
   await page.evaluate(([t, u]) => {
@@ -122,10 +159,16 @@ async function jsClick(text, { exact = false } = {}) {
 }
 
 async function main() {
-  const executablePath = await chromiumPkg.executablePath();
+  // @sparticuz/chromium ships a Linux/Lambda build and its single-process flags
+  // hang a long desktop session, so a local browser is preferred when one is
+  // named -- the same escape hatch the e2e config uses.
+  const localBrowser = process.env.E2E_CHROME_PATH || '';
+  const executablePath = localBrowser || (await chromiumPkg.executablePath());
   browser = await _chromium.launch({
-    executablePath: /\/tmp\//.test(executablePath) ? executablePath : '/tmp/al2023/lib/chromium',
-    args: chromiumPkg.args.filter((a) => !['--single-process', '--no-zygote', '--in-process-gpu'].includes(a)),
+    executablePath,
+    args: localBrowser
+      ? []
+      : chromiumPkg.args.filter((a) => !['--single-process', '--no-zygote', '--in-process-gpu'].includes(a)),
     chromiumSandbox: false,
   });
   ctx = await browser.newContext({
@@ -205,21 +248,66 @@ async function main() {
   }
   endOf('00-setup');
 
-  // ================= CH 01 — foundation =================
+  // ================= CH 01 — foundation + masters tour =================
   stamp('01-foundation');
   {
     await uiLogin(AUTH.admin.email, AUTH.admin.password);
+    await caption('UTech ERP me admin se login kiya. Ab pehle masters dekhte hain — parties aur items.', 2800);
     await go('/parties');
     await sleep(1400);
+    await caption('Parties: customer aur vendor master. GSTIN, address aur contact sab yahan maintain hote hain.', 2800);
     await go('/items');
     await sleep(1400);
+    await caption('Items: raw material, service aur finished goods — rate, stock aur UOM ke saath.', 2800);
+    // full masters tour: users, roles, departments, processes, machines, BOM
+    await go('/users');
+    await sleep(1400);
+    await caption('Users: operator se admin tak, role aur department ke saath user management.', 2600);
+    await go('/roles');
+    await sleep(1400);
+    await caption('Roles: har role ki permissions alag — login idhar hi banayi jaati hain.', 2600);
+    await go('/departments');
+    await sleep(1400);
+    await caption('Departments: Fabrication jaise shops, apne heads aur processes ke saath.', 2600);
+    await go('/processes');
+    await sleep(1400);
+    await caption('Process Master: department ke process steps — task progress isi par chalta hai.', 2600);
+    await go('/machines');
+    await sleep(1400);
+    await caption('Machines: shop floor ki machines ka master.', 2600);
+    await go('/boms');
+    await sleep(1400);
+    await caption('BOM: kisi finished item ko banane ke liye kitna raw material lagega.', 2600);
   }
   endOf('01-foundation');
 
-  // ================= CH 02 — quotation (NEW) =================
+  // ================= CH 01b — metal calculator =================
+  stamp('01b-metal-calculator');
+  {
+    await go('/metal-calculator');
+    await sleep(1600);
+    await caption('Metal Calculator: section ka weight aur rate turant nikaalein.', 2600);
+    // pick the first shape, fill its dimension fields, then Calculate
+    await page.locator('button[type="button"]').filter({ hasText: /round|bar|sheet|plate|pipe|square|flat|hex/i })
+      .first().click({ timeout: 8000 }).catch(() => {});
+    await sleep(900);
+    const dims = page.locator('fieldset input');
+    const dcount = await dims.count().catch(() => 0);
+    for (let i = 0; i < Math.min(dcount, 4); i++) {
+      await dims.nth(i).fill('25').catch(() => {});
+    }
+    await sleep(500);
+    await page.locator('button').filter({ hasText: /calculate/i }).last().click({ timeout: 8000 }).catch(() => {});
+    await sleep(2000);
+    await caption('Size, metal aur rate daalne par weight per meter/meter length mil jaata hai.', 2800);
+  }
+  endOf('01b-metal-calculator');
+
+  // ================= CH 02 — quotation =================
   stamp('02-quotation');
   let quotation = null; let quoteInvoice = null;
   {
+    await caption('Sales shuru hota hai quotation se — customer ko rate bhejne se pehle.', 2600);
     await go('/quotations/new');
     await pickOption('quotation-party', 'Sample Customer', 'Sample Customer').catch(() => {});
     // the form starts with zero lines — click Add Item, then fill the row
@@ -239,6 +327,7 @@ async function main() {
     timeline.setup.quotationId = quotation.id;
     // DRAFT -> SENT -> APPROVED
     await go(`/quotations/${quotation.id}`);
+    await caption('Quotation draft ready — ise customer ko bhejte hain (Mark as Sent).', 2600);
     await jsClick('Mark as Sent').catch(() => {});
     try { await api(DEMO.admin.token, 'PUT', `/api/quotations/${quotation.id}`, { status: 'SENT' }); } catch {}
     await sleep(1000);
@@ -246,6 +335,7 @@ async function main() {
     await jsClick('Accept').catch(() => {});
     try { await api(DEMO.admin.token, 'PUT', `/api/quotations/${quotation.id}`, { status: 'APPROVED' }); } catch {}
     await sleep(1200);
+    await caption('Customer ne quote accept kar liya — ab ise invoice me convert karte hain.', 2600);
     // APPROVED -> convert to invoice (navigates to the new invoice)
     await go(`/quotations/${quotation.id}`);
     await jsClick('Convert to Invoice').catch(async () => {
@@ -264,6 +354,7 @@ async function main() {
     timeline.setup.quoteInvoiceId = quoteInvoice.id;
     console.log('QUOTATION', quotation.id, 'INVOICE', quoteInvoice.id);
     await go(`/invoices/${quoteInvoice.id}`);
+    await caption('Convert se quotation ki lines seedha invoice me aa gayi — dobara typing nahi.', 2800);
     await sleep(1400);
   }
   endOf('02-quotation');
@@ -272,6 +363,7 @@ async function main() {
   stamp('03-project-form');
   let jobcard = null;
   {
+    await caption('Ab customer ka project banate hain — Jobcard. Drawing PDFs bhi isi me lagte hain.', 2800);
     await go('/jobcards/new');
     await pickOption('jc-party', 'Sample Customer', 'Sample Customer').catch(() => {});
     await pickOption('jc-engineer', 'Chain Engineer', 'Chain Engineer').catch(() => {});
@@ -287,6 +379,7 @@ async function main() {
     await page.getByRole('option').filter({ hasText: 'Bracket Casting Raw' }).first().click();
     await sleep(500);
     await page.getByLabel('Line 1 quantity').fill('120');
+    await caption('Material line me raw casting 120 pcs — production me consume hoga.', 2600);
     // upload three drawings into the Drawing Documents category cards (the LAST
     // three file inputs; earlier ones belong to material lines)
     const fileInputs = page.locator('input[type="file"]');
@@ -298,6 +391,7 @@ async function main() {
     await sleep(500);
     await fileInputs.nth(count - 1).setInputFiles(path.join(PDFS, 'bracket-drawing.pdf'));
     await sleep(1500);
+    await caption('Teen drawing PDFs upload ho gayi — assembly, subpart aur bracket.', 2600);
     await page.locator('button[type="submit"]').first().click();
     await sleep(2600);
     const jcs = await api(DEMO.admin.token, 'GET', '/api/jobcards?pageSize=5');
@@ -312,6 +406,7 @@ async function main() {
     timeline.setup.jobcardId = jobcard.id;
     console.log('JOBARD', jobcard.id, jobcard.number);
     await go(`/jobcards/${jobcard.id}`);
+    await caption('Jobcard ban gaya — project engineer assigned, drawings attached, status IN_PROGRESS.', 3000);
     await sleep(1500);
   }
   endOf('03-project-form');
@@ -321,6 +416,7 @@ async function main() {
   let assignment = null;
   {
     await switchUser(DEMO.pe.token, DEMO.pe.user);
+    await caption('Project Engineer login — drawing ko Fabrication head ko assign karte hain.', 2800);
     await go(`/jobcards/${jobcard.id}`);
     const cardAssign = page.locator('button:has-text("Assign")').first();
     await cardAssign.waitFor({ state: 'visible', timeout: 25000 }).catch(async (e) => {
@@ -342,6 +438,7 @@ async function main() {
     await assignDialog.locator('button:has-text("Assign Work")').click();
     await expect2Hidden(assignDialog);
     await sleep(800);
+    await caption('Assignment ban gayi — head ko drawing mil gayi, due date aur priority ke saath.', 2800);
     // deterministic verify + API fallback
     const lists = await api(DEMO.admin.token, 'GET', '/api/assignments?pageSize=10');
     const rows = lists.items || lists;
@@ -361,6 +458,7 @@ async function main() {
     await switchUser(DEMO.head.token, DEMO.head.user);
     await go('/assignments');
     await sleep(1600);
+    await caption('Department Head ka view — uski assignments ki list, isi se shop ka kaam shuru hota hai.', 2800);
     await go(`/jobcards/${jobcard.id}`);
     await sleep(1200);
   }
@@ -371,6 +469,7 @@ async function main() {
   let task = null;
   {
     await switchUser(DEMO.head.token, DEMO.head.user);
+    await caption('Head task banata hai — process, operators aur due date ke saath.', 2800);
     await go('/tasks');
     await jsClick('Add Task');
     await sleep(1200);
@@ -393,8 +492,12 @@ async function main() {
     console.log('TASK', task.id);
     // operator runs it to completion
     await switchUser(DEMO.op.token, DEMO.op.user);
+    await go('/');
+    await sleep(1800);
+    await caption('Operator ka home — My Projects. Operator ko sirf apna kaam dikhta hai.', 2800);
     await go('/my-tasks');
     await sleep(1400);
+    await caption('My Tasks: operator apna task IN_PROGRESS karta hai, phir complete.', 2800);
     const st = page.locator('select').first();
     await st.selectOption('IN_PROGRESS').catch(() => {});
     await sleep(1200);
@@ -406,6 +509,7 @@ async function main() {
       await api(DEMO.op.token, 'PATCH', `/api/tasks/${task.id}/my-completion`, { done: true, remarks: 'Machined 50 pcs, first-pass OK.' }).catch(() => {});
       await api(DEMO.op.token, 'PATCH', `/api/tasks/${task.id}/status`, { status: 'COMPLETED' }).catch(() => {});
     }
+    await caption('Task COMPLETED — operator ne 50 pcs machine kar diye.', 2600);
     // close the drawing assignment (head owns it) + sweep every attachment
     try { await api(DEMO.head.token, 'POST', `/api/assignments/${assignment.id}/start`, {}); } catch {}
     try { await api(DEMO.head.token, 'POST', `/api/assignments/${assignment.id}/complete`, { completionRemarks: 'Machining done, inspected OK.' }); } catch {}
@@ -431,6 +535,7 @@ async function main() {
   let batch = null;
   {
     await switchUser(DEMO.admin.token, DEMO.admin.user);
+    await caption('Production batch banate hain — raw stock consume hoga, finished stock banega.', 2800);
     await go('/production/batches/new');
     await page.selectOption('#batch-shift', { index: 1 }).catch(() => {});
     await pickOption('batch-jobcard', jobcard.number, jobcard.number).catch(() => {});
@@ -475,14 +580,23 @@ async function main() {
     } catch (e) { console.log('BATCH_LINK_FALLBACK', e.message); }
     await go('/production');
     await sleep(1200);
+    await caption('Production batches ki list — planned vs produced qty ek jagah.', 2600);
+    await go('/production/plan');
+    await sleep(1600);
+    await caption('Production Plan: kaunsa item kitna banana hai — planning ka view.', 2600);
+    await go('/production/shifts');
+    await sleep(1600);
+    await caption('Shifts: general/night shifts define karo — batches isi se judte hain.', 2600);
     await go('/stock');
     await sleep(1200);
+    await caption('Stock: raw material minus hua, finished bracket 50 pcs plus — live ledger.', 2800);
   }
   endOf('06-production-stock');
 
   // ================= CH 07 — defect flow =================
   stamp('07-defect-flow');
   {
+    await caption('Quality check: pehle FAIL — rework ke liye project wapas khulega.', 2800);
     await go('/quality');
     await sleep(1200);
     await page.locator('button:has-text("New inspection")').first().click();
@@ -503,6 +617,7 @@ async function main() {
     await sleep(800);
     await go(`/jobcards/${jobcard.id}`);
     await sleep(1200);
+    await caption('FAIL hone par jobcard reopen ho gaya — jabb tak PASS nahi aata, complete nahi hoga.', 3000);
     // re-inspection closes the FAIL record (completion needs all checks PASS)
     await go('/quality');
     await page.locator('button:has-text("New inspection")').first().click();
@@ -525,12 +640,18 @@ async function main() {
     const pass = (qcs2.items || []).find((q) => q.refType === 'JOBCARD' && q.result === 'PASS');
     timeline.setup.passQcId = (pass || fail).id;
     console.log('QUALITY', fail.id, (pass || fail).id);
+    await caption('Rework ke baad PASS inspection — quality record clear ho gaya.', 2800);
+    // printable certificate for the PASS record
+    await go(`/quality/${timeline.setup.passQcId}/certificate`);
+    await sleep(1800);
+    await caption('PASS inspection ka certificate print-ready milta hai — customer ko bhejne ke liye.', 3000);
   }
   endOf('07-defect-flow');
 
-  // ================= CH 08 — jobwork / customer material (NEW) =================
+  // ================= CH 08 — jobwork / customer material =================
   stamp('08-jobwork');
   {
+    await caption('Jobwork: customer apna material laata hai — pehle inward entry.', 2800);
     // customer brings their own material — inward entry
     await go('/customer-material');
     await sleep(1200);
@@ -548,6 +669,7 @@ async function main() {
     if (!lot) throw new Error('customer material lot not created');
     timeline.setup.customerLotId = lot.id;
     console.log('LOT', lot.id);
+    await caption('Customer material lot ban gaya — 120 MS rounds, heat number ke saath.', 2800);
     // jobwork challan to the jobwork vendor with the customer-owned material
     // (owner type is a pill toggle, not a select)
     await go('/jobwork/new');
@@ -568,6 +690,7 @@ async function main() {
     if (!jw) throw new Error('jobwork challan not created');
     timeline.setup.jobworkId = jw.id;
     console.log('JOBWORK', jw.id);
+    await caption('Jobwork challan vendor ko gaya — customer ka material turn/deburr ke liye.', 2800);
     // receive everything back
     await go('/jobwork');
     await sleep(1300);
@@ -589,6 +712,7 @@ async function main() {
       await api(DEMO.admin.token, 'POST', `/api/jobwork/${jw.id}/receive`, { lines });
     }
     console.log('JOBWORK_RECEIVED', jw.id);
+    await caption('Material wapas receive hua — qty aur weight verify karke entry hoti hai.', 2800);
     await go('/customer-material');
     await sleep(1400);
   }
@@ -599,6 +723,7 @@ async function main() {
   let vwo = null; let po = null; let grn = null;
   {
     await switchUser(DEMO.pe.token, DEMO.pe.user);
+    await caption('Vendor chain: PE vendor ko work order bhejta hai (VWO).', 2800);
     await go('/vendor-work-orders/new');
     await pickOption('partyId', 'XYZ Traders', 'XYZ Traders').catch(() => {});
     await page.fill('#expectedReturnDate', '2026-12-12').catch(() => {});
@@ -617,6 +742,7 @@ async function main() {
     await sleep(1300);
     await jsClick('Send to Vendor').catch(() => {});
     await sleep(1200);
+    await caption('VWO vendor ko sent — priced lines ke saath.', 2600);
     // PO from the priced VWO, approved by admin (maker-checker)
     await jsClick('Raise Purchase Order').catch(async () => {
       await api(DEMO.pe.token, 'POST', '/api/purchase-orders', {
@@ -633,6 +759,7 @@ async function main() {
     await switchUser(DEMO.admin.token, DEMO.admin.user);
     await go(`/purchase-orders/${po.id}`);
     await sleep(1300);
+    await caption('VWO se Purchase Order ban gaya — admin approve karega (maker-checker).', 2800);
     await jsClick('Approve').catch(() => {});
     try { await api(DEMO.admin.token, 'POST', `/api/purchase-orders/${po.id}/approve`, {}); } catch {}
     await sleep(1400);
@@ -657,6 +784,7 @@ async function main() {
     console.log('GRN', grn.id);
     await go(`/grns/${grn.id}`);
     await sleep(1300);
+    await caption('GRN: vendor ka material aaya, accepted/rejected qty ke saath stock me gaya.', 2800);
     // purchase return: 5 pieces came back damaged
     let pr = null;
     try {
@@ -674,7 +802,16 @@ async function main() {
     }
     await go('/purchase-returns');
     await sleep(1300);
+    await caption('Purchase return: 5 damaged pieces vendor ko wapas — stock aur ledger adjust.', 2800);
     console.log('VWO', vwo.id, 'PO', po.id, 'GRN', grn.id, 'PR', pr?.id || '-');
+    // smart reordering: what the stock levels say to buy
+    await go('/purchase-orders/suggestions');
+    await sleep(1800);
+    await caption('Purchase Suggestions: stock level dekh ke kya order karna chahiye — smart suggestion.', 3000);
+    // back orders: short shipments tracked automatically
+    await go('/back-orders');
+    await sleep(1800);
+    await caption('Back Orders: jo qty pending reh gayi (short shipment) wo yahan track hoti hai.', 3000);
     // a second approved order stays open so the vendor can acknowledge it
     try {
       const po2 = await api(DEMO.pe.token, 'POST', '/api/purchase-orders', {
@@ -693,6 +830,7 @@ async function main() {
   let invoice = null; let dispatch = null;
   {
     await switchUser(DEMO.admin.token, DEMO.admin.user);
+    await caption('Final invoice banate hain — 50 finished brackets, GST ke saath.', 2800);
     await go('/invoices/new');
     await pickOption('invoice-party', 'Sample Customer Pvt Ltd', 'Sample Customer Pvt Ltd').catch(() => {});
     const invHasRow = await page.locator('tbody tr button[aria-haspopup="listbox"]').first().isVisible().catch(() => false);
@@ -739,19 +877,22 @@ async function main() {
     timeline.setup.dispatchNumber = dispatch.number;
     try { await api(DEMO.admin.token, 'POST', `/api/dispatch/${dispatch.id}/status/DISPATCHED`, {}); } catch {}
     console.log('DISPATCH', dispatch.number, 'INVOICE', invoice.number);
+    await caption('Invoice ke against dispatch challan — vehicle aur driver detail ke saath.', 2800);
     // e-way bill derivation + JSON download
     await go('/dispatch');
     await sleep(1000);
     await page.locator('button:has-text("EWB")').first().click().catch(() => {});
     await sleep(1800);
+    await caption('E-way bill ka JSON derive ho jaata hai — transporter ko bhejne ke liye.', 2800);
     await page.keyboard.press('Escape');
     await sleep(600);
   }
   endOf('10-dispatch-invoice');
 
-  // ================= CH 11 — sales return + expense (NEW) =================
+  // ================= CH 11 — sales return + expense + customer 360 =================
   stamp('11-sales-return-expense');
   {
+    await caption('Sales return: customer ne 5 damaged pieces wapas bheje.', 2800);
     // 5 pieces come back damaged from the customer
     await go('/sales-returns/new');
     await pickOption('return-invoice', invoice.number, invoice.number).catch(() => {});
@@ -788,9 +929,11 @@ async function main() {
     console.log('SALES_RETURN', sr.id);
     await go('/sales-returns');
     await sleep(1400);
+    await caption('Sales return approve/process hote hain — credit note effect ledger me.', 2800);
     // the shop books a recurring expense
     await go('/expenses');
     await sleep(1200);
+    await caption('Expenses: CNC hall ka power bill jaise recurring kharche book karo.', 2600);
     await page.locator('button:has-text("New"), button:has-text("Add")').first().click();
     await sleep(1200);
     await page.selectOption('#category', 'Utility').catch(() => {});
@@ -802,6 +945,11 @@ async function main() {
     const ex = (exs.items || [])[0] || null;
     timeline.setup.expenseId = ex?.id || null;
     console.log('EXPENSE', ex?.id || '-');
+    // customer 360: one party, whole relationship
+    await go(`/parties/${invoice.partyId}/overview`);
+    await sleep(2000);
+    await caption('Customer 360 (Party Overview): bills, projects aur ledger — ek customer ki poori picture.', 3200);
+    await caption('Invoice total/paid/balance aur linked projects sab isi page par.', 2800);
   }
   endOf('11-sales-return-expense');
 
@@ -809,9 +957,11 @@ async function main() {
   stamp('12-vendor-portal');
   {
     await page.evaluate(() => { localStorage.clear(); });
+    await caption('Vendor portal: vendor apne separate login se ghus ta hai.', 2600);
     await uiLogin(AUTH.vendor.email, AUTH.vendor.password);
     await go('/vendor-portal');
     await sleep(2000);
+    await caption('Vendor apna scorecard dekhta hai — orders, returns, on-time record.', 2800);
     await page.waitForSelector('[data-testid="vendor-scorecard"]', { timeout: 15000 }).catch(() => {});
     const ack = page.locator('button:has-text("Acknowledge")').first();
     await ack.click({ timeout: 15000 }).catch(() => { console.log('ACK_SKIP'); });
@@ -821,6 +971,7 @@ async function main() {
       if (open) await api(DEMO.vendorToken, 'POST', `/api/vendor-portal/purchase-orders/${open.id}/acknowledge`, { note: 'Received — scheduling machining slot.' });
       console.log('ACK', open ? open.id : 'none-open');
     } catch (e) { console.log('ACK_API_SKIP', e.message); }
+    await caption('Vendor PO acknowledge karta hai — buyer ko turant pata chal jaata hai.', 2800);
     await sleep(2000);
     const sum = await api(DEMO.vendorToken, 'GET', '/api/vendor-portal/summary');
     console.log('VENDOR_SUMMARY', JSON.stringify(sum));
@@ -828,10 +979,11 @@ async function main() {
   }
   endOf('12-vendor-portal');
 
-  // ================= CH 13 — complete + reports =================
+  // ================= CH 13 — complete + reports + analytics =================
   stamp('13-complete-reports');
   {
     await switchUser(DEMO.admin.token, DEMO.admin.user);
+    await caption('Project complete karte hain — sab tasks done, quality PASS, production booked.', 3000);
     await go(`/jobcards/${jobcard.id}`);
     await sleep(1400);
     await jsClick('Complete').catch(() => {});
@@ -845,12 +997,36 @@ async function main() {
     const jc = await api(DEMO.admin.token, 'GET', `/api/jobcards/${jobcard.id}`);
     console.log('FINAL_JOBARD_STATUS', jc.status);
     timeline.setup.finalStatus = jc.status;
+    await caption(`Project ${jc.status} — order se dispatch tak poora flow complete.`, 2800);
+    // reporting suite
+    await go('/reports');
+    await sleep(2000);
+    await caption('Reports: sales, purchase, stock aur party ledger ke ready reports.', 2600);
+    await go('/receivables-aging');
+    await sleep(2000);
+    await caption('Receivables Aging: kis customer se kitna paisa pending hai, kitne din se.', 2800);
+    // analytics suite
+    await go('/analytics/sales');
+    await sleep(2000);
+    await caption('Sales Analytics: top customers, monthly trend, revenue graph.', 2600);
+    await go('/analytics/production');
+    await sleep(2000);
+    await caption('Production Analytics: department-wise output aur batch performance.', 2600);
+    await go('/analytics/inventory');
+    await sleep(2000);
+    await caption('Inventory Analytics: stock movement aur consumption pattern.', 2600);
+    await go('/analytics/inventory-abc');
+    await sleep(2000);
+    await caption('ABC Analysis: kaunsa item sabse valuable hai (A) aur kaunsa low-value (C).', 2800);
     await go('/gst-returns');
     await sleep(2000);
+    await caption('GST Returns: outward-inward tax ka reconciliation view — GSTR-style.', 2800);
     await go('/emails');
     await sleep(2000);
+    await caption('Email outbox: quotations, invoices aur POs ka bheja hua record.', 2600);
     await go('/dashboard');
     await sleep(1600);
+    await caption('Dashboard: business ka ek Nazar me haal — poora UTech ERP walk-through complete.', 3200);
     await go('/');
     await sleep(1600);
     await go(`/jobcards/${jobcard.id}`);
