@@ -98,4 +98,5 @@ module.exports = {
   TALLY_CGST_LEDGER: process.env.TALLY_CGST_LEDGER || 'CGST',
   TALLY_SGST_LEDGER: process.env.TALLY_SGST_LEDGER || 'SGST',
   TALLY_IGST_LEDGER: process.env.TALLY_IGST_LEDGER || 'IGST',
+  TALLY_ROUNDOFF_LEDGER: process.env.TALLY_ROUNDOFF_LEDGER || 'Round Off',
 };

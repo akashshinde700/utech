@@ -195,7 +195,7 @@ async function create(req, res) {
         await stockService.moveCompanyStock({
           tx, itemId: l.itemId, date: new Date(rest.date),
           refType: 'GRN', refId: created.id, qtyIn: accepted,
-          skipAudit: true, // GRN already audits the whole document once, below
+          req, skipAudit: true, // GRN already audits the whole document once, below
         });
       }
     }
@@ -310,7 +310,7 @@ async function cancel(req, res) {
           notes: force && shortfalls.length
             ? `GRN ${grn.number} cancelled — forced negative-stock reversal`
             : `GRN ${grn.number} cancelled`,
-          allowNegative: force, skipAudit: true,
+          allowNegative: force, req, skipAudit: true,
         });
       }
       if (l.poLineId && accepted > 0) {

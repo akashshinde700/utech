@@ -41,7 +41,7 @@ describe('search engines are told to stay out', () => {
 describe('export endpoints are rate limited', () => {
   it('declares a limiter on /api/reports and nowhere else globally', () => {
     const src = fs.readFileSync(path.resolve(__dirname, '..', '..', 'src/server.js'), 'utf8');
-    expect(src).toMatch(/app\.use\('\/api\/reports', exportLimiter\)/);
+    expect(src).toMatch(/app\.use\(\['\/api\/reports', '\/api\/tally'\], exportLimiter\)/);
     // an IP-wide cap on the whole API would take the plant down, since
     // everyone reaches the server from one NAT address
     expect(src).not.toMatch(/app\.use\('\/api',\s*\w*[Ll]imiter\)/);

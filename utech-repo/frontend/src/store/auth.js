@@ -40,6 +40,11 @@ export const useAuth = create((set) => ({
     return data.user;
   },
 
+  replaceToken(token) {
+    localStorage.setItem(TOKEN_KEY, token);
+    set({ token });
+  },
+
   logout() {
     localStorage.removeItem(TOKEN_KEY);
     localStorage.removeItem(USER_KEY);

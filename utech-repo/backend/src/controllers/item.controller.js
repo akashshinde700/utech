@@ -99,7 +99,7 @@ async function create(req, res) {
     // mid-air — balances would never reconcile against the first movement
     const opening = Number(created.openingStock);
     if (opening > 0) {
-      await tx.stockLedger.create({
+      const ledger = await tx.stockLedger.create({
         data: {
           itemId: created.id,
           date: created.createdAt,
@@ -110,8 +110,12 @@ async function create(req, res) {
           balance: opening,
           notes: `Opening stock for ${created.code}`,
           ownerType: 'COMPANY',
+          createdById: req?.user?.id ?? null,
         },
       });
+      await audit(req, 'stockMovement', 'StockLedger', ledger.id, {
+        ledgerId: ledger.id, itemId: created.id, refType: 'OPENING', qtyIn: opening, balance: opening,
+      }, tx, { required: true });
     }
     return created;
   });

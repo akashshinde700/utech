@@ -94,9 +94,11 @@ function ledgerEntry(name, isDebit, amount) {
 function voucherXml(invoice, config = {}) {
   const {
     salesLedger = 'Sales', cgstLedger = 'CGST', sgstLedger = 'SGST', igstLedger = 'IGST',
+    roundOffLedger = 'Round Off',
   } = config;
   const subtotal = Number(invoice.subtotal || 0);
   const taxable = subtotal - Number(invoice.discount || 0);
+  const roundOff = Number(invoice.roundOff || 0);
   // Invoice lines are stored before the header discount; Tally needs the
   // net-of-discount value so stock credits plus tax credits equal the debit.
   const factor = subtotal > 0 ? taxable / subtotal : 1;
@@ -118,6 +120,10 @@ function voucherXml(invoice, config = {}) {
     cgst > 0 ? ledgerEntry(cgstLedger, false, cgst) : '',
     sgst > 0 ? ledgerEntry(sgstLedger, false, sgst) : '',
     igst > 0 ? ledgerEntry(igstLedger, false, igst) : '',
+    // Positive round-off increases the receivable and is a credit; negative
+    // round-off reduces it and is a debit. Keep the XML amount positive and
+    // express the direction using Tally's ISDEBIT flag.
+    roundOff !== 0 ? ledgerEntry(roundOffLedger, roundOff < 0, Math.abs(roundOff)) : '',
   ].filter(Boolean).join('\n');
 
   return `      <VOUCHER>

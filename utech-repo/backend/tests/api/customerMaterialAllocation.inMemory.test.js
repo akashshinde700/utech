@@ -150,7 +150,16 @@ it('restricts reservation details and mutations to users who can read the linked
   expect((await engRequest('post', '/api/assignments').send({ attachmentId: attachment.id, assignedToId: operator.user.id })).status).toBe(403);
   await db.jobcard.update({ where: { id: cards[2].id }, data: { assignedOperatorId: engineer.user.id } });
   expect((await engRequest('get', `/api/attachments/JOBCARD/${cards[2].id}`)).status).toBe(200);
-  expect((await engRequest('post', '/api/assignments').send({ attachmentId: attachment.id, assignedToId: operator.user.id })).status).toBe(201);
+  const department = await db.department.create({ data: { name: 'Assignment Handoff', code: 'ASSIGN-HANDOFF' } });
+  const departmentHeadRole = await db.role.create({
+    data: { name: 'Department Head', hierarchyLevel: 4, requiresDepartment: true, scopeToDepartment: true },
+  });
+  const departmentHead = await db.user.create({
+    data: { name: 'Assignment Department Head', email: 'handoff-head@example.invalid', passwordHash: 'not-used', roleId: departmentHeadRole.id, departmentId: department.id },
+  });
+  expect((await engRequest('post', '/api/assignments').send({
+    attachmentId: attachment.id, assignedToId: departmentHead.id, departmentId: department.id,
+  })).status).toBe(201);
 });
 
 it('tracks explicitly measured vendor issues and returns while protecting reservations', async () => {

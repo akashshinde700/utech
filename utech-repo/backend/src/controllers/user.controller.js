@@ -66,20 +66,38 @@ async function get(req, res) {
 
 // Department Head / Supervisor / Team Leader roles require a departmentId —
 // enforced here (not in zod) since it depends on a DB lookup of the target Role.
-async function assertDepartmentRequirement(roleId, departmentId) {
+async function assertDepartmentRequirement(roleId, departmentId, db = prisma) {
   if (!roleId) return;
-  const role = await prisma.role.findUnique({ where: { id: roleId } });
+  const role = await db.role.findUnique({ where: { id: roleId } });
   if (role && role.requiresDepartment && !departmentId) {
     throw new HttpError(400, 'Department is required for this role');
   }
 }
 
+async function assertDepartmentExists(departmentId, db = prisma) {
+  if (departmentId == null) return;
+  const department = await db.department.findUnique({
+    where: { id: departmentId }, select: { id: true, isActive: true },
+  });
+  if (!department) throw new HttpError(400, 'Department not found');
+  if (department.isActive === false) throw new HttpError(400, 'Cannot assign a user to an inactive department');
+}
+
+async function lockAndAssertActiveDepartment(tx, departmentId) {
+  if (departmentId == null) return;
+  // Department deactivation/update uses the same row lock. A user cannot be
+  // created or transferred into a department that became inactive after the
+  // earlier request validation ran.
+  await tx.$queryRaw`SELECT \`id\` FROM \`Department\` WHERE \`id\` = ${departmentId} FOR UPDATE`;
+  await assertDepartmentExists(departmentId, tx);
+}
+
 // a sub category must belong to the department actually selected on the user —
 // prevents e.g. picking "CNC Operator" (under CNC/VMC) while Department is set
 // to Fabrication.
-async function assertSubCategoryBelongsToDepartment(departmentId, departmentSubCategoryId) {
+async function assertSubCategoryBelongsToDepartment(departmentId, departmentSubCategoryId, db = prisma) {
   if (!departmentSubCategoryId) return;
-  const sc = await prisma.departmentSubCategory.findUnique({ where: { id: departmentSubCategoryId } });
+  const sc = await db.departmentSubCategory.findUnique({ where: { id: departmentSubCategoryId } });
   if (!sc) throw new HttpError(400, 'Sub category not found');
   if (sc.departmentId !== departmentId) {
     throw new HttpError(400, 'Selected subcategory does not belong to the selected department.');
@@ -94,6 +112,29 @@ async function assertSubCategoryBelongsToDepartment(departmentId, departmentSubC
 function isPrivilegedCaller(req) {
   return req.user.role === 'SUPERADMIN' ||
     (req.user.hierarchyLevel != null && req.user.hierarchyLevel <= 1);
+}
+
+function assertCanDeleteUser(req, target) {
+  if (target.id === req.user.id) throw new HttpError(400, 'You cannot delete your own account');
+  assertSameDepartment(req, target.departmentId);
+  if (req.user.role === 'SUPERADMIN') return;
+
+  const callerLevel = req.user.hierarchyLevel;
+  const targetLevel = target.role?.hierarchyLevel;
+  if (callerLevel == null || targetLevel == null || targetLevel <= callerLevel) {
+    throw new HttpError(403, 'You may only delete users who are below your role in the hierarchy');
+  }
+}
+
+// Lock the singleton SUPERADMIN role row before counting: concurrent requests
+// cannot both observe each other as the final active administrator and revoke
+// both accounts in separate transactions.
+async function assertActiveSuperadminRemains(tx, targetId) {
+  await tx.$queryRaw`SELECT \`id\` FROM \`Role\` WHERE \`name\` = 'SUPERADMIN' FOR UPDATE`;
+  const remaining = await tx.user.count({
+    where: { id: { not: targetId }, isActive: true, role: { name: 'SUPERADMIN' } },
+  });
+  if (remaining < 1) throw new HttpError(409, 'Cannot remove the last active SUPERADMIN account');
 }
 
 const PRIVILEGED_FIELDS = ['roleId', 'password', 'isActive'];
@@ -142,7 +183,13 @@ async function assertReportingToHierarchy(targetRoleId, reportingToId) {
 // department-scoped callers (Department Head / Supervisor / Team Leader) may
 // only touch users inside their own department
 function assertSameDepartment(req, targetDepartmentId) {
-  if (req.user.hierarchyLevel != null && req.user.hierarchyLevel <= 1) return;
+  if (isPrivilegedCaller(req)) return;
+  if (req.user.scopeToDepartment) {
+    if (req.user.departmentId == null || targetDepartmentId !== req.user.departmentId) {
+      throw new HttpError(403, 'This user is not in your department');
+    }
+    return;
+  }
   if (req.user.departmentId != null && targetDepartmentId !== req.user.departmentId) {
     throw new HttpError(403, 'This user is not in your department');
   }
@@ -157,18 +204,23 @@ async function create(req, res) {
     // department-scoped callers create users in their own department
     data.departmentId = req.user.departmentId;
   }
+  await assertDepartmentExists(data.departmentId);
   await assertRoleHierarchy(req, data.roleId);
   await assertDepartmentRequirement(data.roleId, data.departmentId);
   await assertSubCategoryBelongsToDepartment(data.departmentId, data.departmentSubCategoryId);
   const passwordHash = await bcrypt.hash(password, env.BCRYPT_ROUNDS);
-  const user = await prisma.user.create({
-    data: { ...data, passwordHash },
-    select: SAFE_USER,
-  });
-  await audit(req, 'create', 'User', user.id, {
-    roleId: user.role ? user.role.id : data.roleId || null,
-    departmentId: data.departmentId || null,
-    departmentSubCategoryId: data.departmentSubCategoryId || null,
+  const user = await prisma.$transaction(async (tx) => {
+    await lockAndAssertActiveDepartment(tx, data.departmentId);
+    const created = await tx.user.create({
+      data: { ...data, passwordHash },
+      select: SAFE_USER,
+    });
+    await audit(req, 'create', 'User', created.id, {
+      roleId: created.role ? created.role.id : data.roleId || null,
+      departmentId: data.departmentId || null,
+      departmentSubCategoryId: data.departmentSubCategoryId || null,
+    }, tx, { required: true });
+    return created;
   });
   res.status(201).json(user);
 }
@@ -176,11 +228,26 @@ async function create(req, res) {
 async function update(req, res) {
   const id = parseInt(req.params.id, 10);
   const body = { ...req.body };
-  const existing = await prisma.user.findUnique({ where: { id } });
+  const existing = await prisma.user.findUnique({
+    where: { id }, include: { role: { select: { name: true, hierarchyLevel: true } } },
+  });
   if (!existing) throw new HttpError(404, 'User not found');
+  if (id === req.user.id && body.isActive === false) {
+    throw new HttpError(400, 'You cannot deactivate your own account');
+  }
 
   assertNoPrivilegedFields(req, body);
   assertSameDepartment(req, existing.departmentId);
+  // Authorize the destination as well as the current record. A department
+  // transfer changes the target's live scope, so only top-level administrators
+  // may change departments; scoped managers can still edit within their team.
+  if (body.departmentId !== undefined) {
+    assertSameDepartment(req, body.departmentId);
+    if (body.departmentId !== existing.departmentId && !isPrivilegedCaller(req)) {
+      throw new HttpError(403, 'Only top-level administrators can transfer users between departments');
+    }
+    await assertDepartmentExists(body.departmentId);
+  }
 
   if (body.roleId !== undefined) {
     await assertRoleHierarchy(req, body.roleId);
@@ -202,38 +269,106 @@ async function update(req, res) {
     data.passwordHash = await bcrypt.hash(data.password, env.BCRYPT_ROUNDS);
     delete data.password;
   }
-  const user = await prisma.user.update({ where: { id }, data, select: SAFE_USER });
-  await audit(req, 'update', 'User', id, {
-    // role changes are audited with the affected role id — role/permission
-    // changes must never be silent
-    ...(data.roleId !== undefined ? { previousRoleId: existing.roleId, newRoleId: data.roleId } : {}),
-    ...(data.isActive !== undefined ? { previousIsActive: existing.isActive, newIsActive: data.isActive } : {}),
-    ...(data.departmentId !== undefined ? { previousDepartmentId: existing.departmentId, newDepartmentId: data.departmentId } : {}),
-    ...(data.departmentSubCategoryId !== undefined ? { previousSubCategoryId: existing.departmentSubCategoryId, newSubCategoryId: data.departmentSubCategoryId } : {}),
+  const user = await prisma.$transaction(async (tx) => {
+    // Serialize changes to this account and base the final-admin/session checks
+    // on the row that will actually be updated, not a stale preflight read.
+    await tx.$queryRaw`SELECT \`id\` FROM \`User\` WHERE \`id\` = ${id} FOR UPDATE`;
+    const current = await tx.user.findUnique({
+      where: { id }, include: { role: { select: { name: true, hierarchyLevel: true } } },
+    });
+    if (!current) throw new HttpError(404, 'User not found');
+    if (id === req.user.id && data.isActive === false) {
+      throw new HttpError(400, 'You cannot deactivate your own account');
+    }
+    assertSameDepartment(req, current.departmentId);
+
+    if (data.departmentId !== undefined) {
+      await lockAndAssertActiveDepartment(tx, data.departmentId);
+    }
+    const finalRoleId = data.roleId !== undefined ? data.roleId : current.roleId;
+    const finalDepartmentId = data.departmentId !== undefined ? data.departmentId : current.departmentId;
+    const finalSubCategoryId = data.departmentSubCategoryId !== undefined
+      ? data.departmentSubCategoryId : current.departmentSubCategoryId;
+    await assertDepartmentRequirement(finalRoleId, finalDepartmentId, tx);
+    await assertSubCategoryBelongsToDepartment(finalDepartmentId, finalSubCategoryId, tx);
+
+    const removingSuperadmin = current.isActive
+      && current.role?.name === 'SUPERADMIN'
+      && (data.isActive === false || (data.roleId !== undefined && data.roleId !== current.roleId));
+    if (removingSuperadmin) await assertActiveSuperadminRemains(tx, id);
+
+    const updateData = { ...data };
+    const revokeSessions = data.passwordHash !== undefined
+      || (data.isActive !== undefined && data.isActive !== current.isActive);
+    if (revokeSessions) updateData.tokenVersion = { increment: 1 };
+    const auditPayload = {
+      // role changes are audited with the affected role id — role/permission
+      // changes must never be silent
+      ...(data.roleId !== undefined ? { previousRoleId: current.roleId, newRoleId: data.roleId } : {}),
+      ...(data.isActive !== undefined ? { previousIsActive: current.isActive, newIsActive: data.isActive } : {}),
+      ...(data.departmentId !== undefined ? { previousDepartmentId: current.departmentId, newDepartmentId: data.departmentId } : {}),
+      ...(data.departmentSubCategoryId !== undefined ? { previousSubCategoryId: current.departmentSubCategoryId, newSubCategoryId: data.departmentSubCategoryId } : {}),
+      ...(revokeSessions ? { sessionsRevoked: true } : {}),
+    };
+    const updated = await tx.user.update({ where: { id }, data: updateData, select: SAFE_USER });
+    await audit(req, 'update', 'User', id, auditPayload, tx, { required: true });
+    return updated;
   });
   res.json(user);
 }
 
 async function remove(req, res) {
   const id = parseInt(req.params.id, 10);
-  const user = await prisma.user.findUnique({ where: { id } });
+  const user = await prisma.user.findUnique({
+    where: { id }, include: { role: { select: { name: true, hierarchyLevel: true } } },
+  });
   if (!user) throw new HttpError(404, 'User not found');
+  assertCanDeleteUser(req, user);
 
-  // first delete = deactivate; deleting an already-inactive user removes it for good
   if (user.isActive) {
-    await prisma.user.update({ where: { id }, data: { isActive: false } });
-    await audit(req, 'deactivate', 'User', id, { email: user.email });
+    await prisma.$transaction(async (tx) => {
+      // Re-read under a row lock so hierarchy, active-state, and last-admin
+      // checks cannot be invalidated by a concurrent user edit.
+      await tx.$queryRaw`SELECT \`id\` FROM \`User\` WHERE \`id\` = ${id} FOR UPDATE`;
+      const current = await tx.user.findUnique({
+        where: { id }, include: { role: { select: { name: true, hierarchyLevel: true } } },
+      });
+      if (!current) throw new HttpError(404, 'User not found');
+      assertCanDeleteUser(req, current);
+      if (!current.isActive) throw new HttpError(409, 'User state changed; refresh and try again');
+      if (current.role?.name === 'SUPERADMIN') await assertActiveSuperadminRemains(tx, id);
+      await tx.user.update({ where: { id }, data: { isActive: false, tokenVersion: { increment: 1 } } });
+      await audit(req, 'deactivate', 'User', id, { email: current.email, sessionsRevoked: true }, tx, { required: true });
+    });
     return res.json({ ok: true, deleted: false });
   }
 
-  const asgCount = await prisma.assignment.count({
-    where: { OR: [{ assignedById: id }, { assignedToId: id }, { completedById: id }] },
-  });
-  if (asgCount > 0) {
-    throw new HttpError(400, 'Cannot permanently delete this user — they have assignment history. Reassign or cancel those assignments first.');
-  }
-
   await prisma.$transaction(async (tx) => {
+    // The row lock also prevents a new FK-linked assignment from racing the
+    // history check while the user is being permanently removed.
+    await tx.$queryRaw`SELECT \`id\` FROM \`User\` WHERE \`id\` = ${id} FOR UPDATE`;
+    const current = await tx.user.findUnique({
+      where: { id }, include: { role: { select: { name: true, hierarchyLevel: true } } },
+    });
+    if (!current) throw new HttpError(404, 'User not found');
+    assertCanDeleteUser(req, current);
+    if (current.isActive) throw new HttpError(409, 'User state changed; refresh and try again');
+    if (current.role?.name === 'SUPERADMIN') await assertActiveSuperadminRemains(tx, id);
+
+    const asgCount = await tx.assignment.count({
+      where: { OR: [{ assignedById: id }, { assignedToId: id }, { completedById: id }] },
+    });
+    if (asgCount > 0) {
+      throw new HttpError(400, 'Cannot permanently delete this user — they have assignment history. Reassign or cancel those assignments first.');
+    }
+    // Task assignee rows have a required user FK and are the durable record of
+    // each operator's completion tick. Preserve that history just as we do for
+    // drawing assignments instead of letting the FK turn deletion into a 500.
+    const taskAssignmentCount = await tx.jobcardOperationAssignee.count({ where: { userId: id } });
+    if (taskAssignmentCount > 0) {
+      throw new HttpError(400, 'Cannot permanently delete this user — they have task assignment history.');
+    }
+
     await tx.user.updateMany({ where: { reportingToId: id }, data: { reportingToId: null } });
     await tx.department.updateMany({ where: { departmentHeadUserId: id }, data: { departmentHeadUserId: null } });
     await tx.customerMaterialLot.updateMany({ where: { createdById: id }, data: { createdById: null } });
@@ -249,8 +384,8 @@ async function remove(req, res) {
     await tx.otp.updateMany({ where: { userId: id }, data: { userId: null } });
     // Notification.userId cascades on delete at the DB level
     await tx.user.delete({ where: { id } });
+    await audit(req, 'delete', 'User', id, { email: current.email }, tx, { required: true });
   });
-  await audit(req, 'delete', 'User', id, { email: user.email });
   res.json({ ok: true, deleted: true });
 }
 
@@ -294,10 +429,11 @@ async function setPermissions(req, res) {
   const user = await prisma.user.findUnique({ where: { id }, select: { id: true, email: true, departmentId: true } });
   if (!user) throw new HttpError(404, 'User not found');
   assertSameDepartment(req, user.departmentId);
-  // only an unscoped admin may hand out capabilities — a department-scoped
-  // manager editing their own team must not be able to escalate anyone
-  if (req.user.scopeToDepartment) {
-    throw new HttpError(403, 'Only an administrator can change permission overrides');
+  // Permission overrides can grant capabilities the caller's role does not
+  // have, including administrative permissions. Require the same trusted tier
+  // that may assign roles; an unscoped custom role with user.update is not enough.
+  if (!isPrivilegedCaller(req)) {
+    throw new HttpError(403, 'Only top-level administrators can change permission overrides');
   }
 
   const { overrides } = req.body; // [{ key, allow }] — allow null/absent removes the override
@@ -313,8 +449,8 @@ async function setPermissions(req, res) {
       .filter((o) => o.allow === true || o.allow === false)
       .map((o) => ({ userId: id, permissionId: idByKey.get(o.key), allow: o.allow }));
     if (rows.length) await tx.userPermission.createMany({ data: rows, skipDuplicates: true });
+    await audit(req, 'setPermissions', 'User', id, { email: user.email, overrides }, tx, { required: true });
   });
-  await audit(req, 'setPermissions', 'User', id, { email: user.email, overrides });
   res.json({ ok: true });
 }
 

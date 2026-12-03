@@ -1,40 +1,47 @@
 # UTech ERP — Frontend
 
-React + Vite + Tailwind UI for the U-Tech Automation ERP.
+React + Vite + Tailwind client for the UTech ERP. The project-wide quick start
+and demo warning live in [`../README.md`](../README.md).
 
-## Setup
+## Requirements and setup
+
+Use Node.js **20.19 or newer** and npm:
 
 ```bash
-cd frontend
-npm install
-npm run dev
+cd utech-repo/frontend
+npm ci
+npm run dev -- --host 0.0.0.0
 ```
 
-Dev server runs at `http://localhost:5173` and proxies `/api` and `/uploads` to the backend at `http://localhost:4000` (see `vite.config.js`).
+Vite serves the app on port 5173 and proxies `/api` and `/uploads` to the backend
+on port 4000 (`vite.config.js`). Configure the proxy for your development
+backend when using a different port. Production deployments must serve the app
+behind HTTPS and route `/api` to the backend; browser-facing code uses relative
+API paths.
 
-## Production build
+## Checks and production build
 
 ```bash
+npm run lint
+npm test
 npm run build
-npm run preview
+npm run test:e2e
 ```
 
-## What's wired
+The end-to-end suite creates and changes records in a temporary in-memory demo
+stack. Never point it at production or important data. To target an external
+disposable server, follow the `E2E_CONFIRM_DISPOSABLE=1` guard in the parent
+README.
 
-- Login (with JWT in `localStorage`)
-- Dashboard summary
-- Users + Roles + Permissions matrix
-- Parties (Customer/Vendor) — list/create/edit
-- Items + lookups (UoM, category)
-- Invoices — list/create/edit/view, GST calc, PDF download, payment recording
-- Jobcards — list/create/edit/view + revert
-- Jobwork — list/create + receive (auto stock-in)
-- Dispatch — list/create + status flow
+## Authentication and integrations
 
-## Not wired (intentionally — needs business decisions / 3rd-party creds)
+The client stores the versioned bearer token in local storage. A successful
+password change replaces it with the new session token; other sessions are
+revoked by the backend. The login screen supports self-service password
+recovery only when the backend has production SMTP configured.
 
-- WhatsApp / SMS / Email actual sending
-- Tally export
-- File upload UI for jobcards (backend Attachment model exists; UI deferred)
-- Project-based manufacturing module screens (BOM/stages exist in DB; needs UX design)
-- Reports export (XLSX) UI
+GST/Tally exports, reports and file access are connected to backend APIs; the
+exports are review files, not automatic submissions. See
+[`../docs/GST_AND_TALLY.md`](../docs/GST_AND_TALLY.md) for limits and operator
+checks. For upload retention, encrypted backups and restore drills, see
+[`../docs/BACKUP_AND_RESTORE.md`](../docs/BACKUP_AND_RESTORE.md).

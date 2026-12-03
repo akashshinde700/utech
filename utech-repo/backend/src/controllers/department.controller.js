@@ -89,24 +89,39 @@ async function update(req, res) {
   if (!existing) throw new HttpError(404, 'Department not found');
   if (name !== undefined && !String(name).trim()) throw new HttpError(400, 'Department name is required');
   await assertUniqueDepartment({ name, code }, id);
-  const d = await prisma.department.update({
-    where: { id },
-    data: {
-      name: name !== undefined ? String(name).trim() : undefined,
-      code: code !== undefined ? String(code).trim() : undefined,
-      description, departmentHeadUserId, isActive,
-    },
+  const d = await prisma.$transaction(async (tx) => {
+    // User creation and department transfers take this same lock before
+    // validating isActive, so a write cannot race a department deactivation.
+    await tx.$queryRaw`SELECT \`id\` FROM \`Department\` WHERE \`id\` = ${id} FOR UPDATE`;
+    const current = await tx.department.findUnique({ where: { id } });
+    if (!current) throw new HttpError(404, 'Department not found');
+    const updated = await tx.department.update({
+      where: { id },
+      data: {
+        name: name !== undefined ? String(name).trim() : undefined,
+        code: code !== undefined ? String(code).trim() : undefined,
+        description, departmentHeadUserId, isActive,
+      },
+    });
+    await audit(req, 'update', 'Department', id, { code: updated.code, name: updated.name }, tx, { required: true });
+    return updated;
   });
-  await audit(req, 'update', 'Department', id, { code: d.code, name: d.name });
   res.json(d);
 }
 
 async function remove(req, res) {
   const id = parseInt(req.params.id, 10);
-  const userCount = await prisma.user.count({ where: { departmentId: id } });
-  if (userCount > 0) throw new HttpError(400, `Cannot remove: ${userCount} user(s) are assigned to this department`);
-  await prisma.department.update({ where: { id }, data: { isActive: false } });
-  await audit(req, 'deactivate', 'Department', id);
+  await prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT \`id\` FROM \`Department\` WHERE \`id\` = ${id} FOR UPDATE`;
+    const department = await tx.department.findUnique({ where: { id }, select: { id: true } });
+    if (!department) throw new HttpError(404, 'Department not found');
+    const userCount = await tx.user.count({ where: { departmentId: id } });
+    if (userCount > 0) {
+      throw new HttpError(400, `Cannot remove: ${userCount} user(s) are assigned to this department`);
+    }
+    await tx.department.update({ where: { id }, data: { isActive: false } });
+    await audit(req, 'deactivate', 'Department', id, null, tx, { required: true });
+  });
   res.json({ ok: true });
 }
 

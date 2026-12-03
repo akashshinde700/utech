@@ -22,6 +22,9 @@ model User {
   passwordHash String
   isActive     Boolean   @default(true)
   lastLoginAt  DateTime?
+  // Increment on password reset/change or administrator deactivation to revoke
+  // all bearer tokens issued with an older version.
+  tokenVersion Int       @default(0)
 
   roleId Int?
   role   Role? @relation(fields: [roleId], references: [id])
@@ -65,6 +68,7 @@ model User {
   salesReturnsReceivedByMe    SalesReturn[]              @relation("SalesReturnReceivedBy")
   processesCreated            Process[]
   notifications               Notification[]
+  stockMovements              StockLedger[]               @relation("StockLedgerCreatedBy")
   createdCustomerMaterialLots CustomerMaterialLot[]      @relation("CustomerMaterialLotCreatedBy")
   createdAt                   DateTime                   @default(now())
   updatedAt                   DateTime                   @updatedAt
@@ -467,6 +471,8 @@ model StockLedger {
   date          DateTime
   refType       String // "GRN" | "GRN_CANCEL" | "DISPATCH" | "DISPATCH_CANCEL" | "JOBWORK_OUT" | "JOBWORK_IN" | "JOBWORK_CANCEL" | "PRODUCTION" | "SALES_RETURN" | "PURCHASE_RETURN" | "CUSTOMER_INWARD" | "CUSTOMER_DISPATCH" | "ADJUSTMENT" | "OPENING"
   refId         Int?
+  createdById   Int?
+  createdBy     User?    @relation("StockLedgerCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
   qtyIn         Decimal  @default(0.000) @db.Decimal(14, 3)
   qtyOut        Decimal  @default(0.000) @db.Decimal(14, 3)
   balance       Decimal  @default(0.000) @db.Decimal(14, 3)
@@ -484,6 +490,7 @@ model StockLedger {
   @@index([itemId, date])
   @@index([ownerType, date])
   @@index([customerMaterialLotId])
+  @@index([createdById])
 }
 
 model CustomerMaterialLot {

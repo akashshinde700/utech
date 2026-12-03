@@ -1,64 +1,70 @@
 # UTech ERP — Backend
 
-Express + Prisma + MySQL backend for U-Tech Automation Industries ERP.
+Express + Prisma + MySQL API for U-Tech Automation Industries ERP. The canonical
+repository setup guide is [`../README.md`](../README.md); this page contains the
+backend-specific steps and links to API/integration procedures.
 
-## Setup
+## Requirements
+
+- Node.js **20.19 or newer** (see `package.json`)
+- MySQL 8.x for persistent development/production use
+- npm
+
+## Local setup
 
 ```bash
-cd backend
+cd utech-repo/backend
 cp .env.example .env
-# edit .env -> set DATABASE_URL to your MySQL instance
-
-npm install
+# Edit DATABASE_URL and set a unique, strong JWT_SECRET for non-demo use.
+npm ci
 npx prisma generate
-npx prisma migrate dev --name init
-npm run prisma:seed     # creates roles, permissions, admin user
-npm run dev
+npx prisma migrate deploy
 ```
 
-Server runs at `http://localhost:4000`.
+To use the full sample dataset locally, first read `prisma/seed.js`, then run
+`npm run prisma:seed`. It includes the publicly known local demo credentials
+(`admin@utech.local` / `Admin@123`) and sample records; never expose that account
+or run the full seed against production. For a production configuration-only
+seed, provision `SEED_CONFIG_ONLY=1` and follow the deployment runbook. The
+in-memory database adapter is blocked in production.
 
-Default login:
-- email: `admin@utech.local`
-- password: `Admin@123`
+Run the API with `npm run dev` (port 4000 by default). For temporary browser
+demo mode, follow the documented instructions in the parent README instead of
+pointing the application at a valuable database.
 
-## API quick-tour
+## Useful commands
 
-```
-POST  /api/auth/login            { email, password }     -> { token, user }
-GET   /api/auth/me               (Bearer token)
-POST  /api/auth/otp/request      { email, purpose }
-POST  /api/auth/otp/verify       { email, code, purpose }
-
-GET   /api/users
-GET   /api/roles
-GET   /api/parties?type=CUSTOMER&q=acme
-GET   /api/items?lowStock=1
-GET   /api/invoices?status=ISSUED&from=2026-01-01
-GET   /api/invoices/:id/pdf      -> streams a PDF
-POST  /api/invoices              { partyId, date, lines:[{...}], isIntraState }
-POST  /api/invoices/:id/payments { date, amount, mode }
-
-POST  /api/quotations            (same shape as invoice)
-POST  /api/quotations/:id/convert -> creates an invoice
-
-POST  /api/jobcards              { date, partyId, lines, operations }
-POST  /api/jobcards/:id/revert   { reason }
-
-POST  /api/jobwork               (challan with stock-out)
-POST  /api/jobwork/:id/receive   { lines:[{id, qtyReceived}] }
-
-POST  /api/dispatch              (challan with stock-out)
-POST  /api/dispatch/:id/status/DELIVERED
-
-GET   /api/dashboard/summary
+```bash
+npm run lint
+npm test                       # unit/API tests use the fake Prisma adapter
+npm run db:check-integrity     # read-only; requires DATABASE_URL
+npx prisma migrate status
 ```
 
-All endpoints (except `/api/auth/*` and `/health`) require `Authorization: Bearer <token>`.
-Permission gates use the `<module>.<action>` keys from the permissions table.
+The in-memory test adapter does not model MySQL constraints or isolation. The
+real-MySQL transaction/concurrency test is `tests/integration/mysql-transactions.js`;
+run it only against a disposable, migrated database:
 
-## Note on third-party integrations
+```bash
+DATABASE_URL='mysql://test-user:test-password@127.0.0.1:3306/utech_ci' \
+  node tests/integration/mysql-transactions.js
+```
 
-Email (nodemailer), WhatsApp/SMS providers, and Tally export are **not wired**.
-OTP requests log the code to the server console in dev mode (and return it in JSON
-when `NODE_ENV !== 'production'`) so QA can test flows.
+## Authentication and recovery
+
+- `POST /api/auth/login` issues a versioned JWT.
+- `POST /api/auth/otp/request` issues one-time codes for login or password
+  recovery. In production, SMTP must be configured; codes are HMACed in the
+  database and never written to the plaintext email outbox.
+- `POST /api/auth/password/reset` completes recovery in one transaction with
+  OTP consumption, password update, session revocation and required audit.
+- `POST /api/auth/change-password` requires the current password and returns a
+  fresh token for the current device; all older sessions are revoked.
+
+## Integrations and recovery
+
+- [GST and Tally](../docs/GST_AND_TALLY.md): bounded exports, ledger setup,
+  DNS-pinned private Tally sync and manual reconciliation.
+- [Backups, restores and integrity monitoring](../docs/BACKUP_AND_RESTORE.md):
+  encrypted/off-site backups, key handling and scheduled alerts. Do not run the
+  destructive restore commands against production for a drill.

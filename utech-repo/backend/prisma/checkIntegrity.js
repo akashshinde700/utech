@@ -1,102 +1,171 @@
 'use strict';
 
 /**
- * CLI: re-derive every cached total in the database and report what does not
- * add up.
+ * Database-side, bounded-memory integrity scan.
  *
  *   npm run db:check-integrity
  *
- * Read-only. It never writes a correction: a stock or payment figure that
- * disagrees with its ledger is a question about what actually happened in the
- * plant, and the answer is not something a script can guess. Exit code 1 means
- * something drifted, so this can also run as a post-deploy gate.
- *
- * See `src/services/integrityCheck.js` for why these three caches exist and
- * which columns carry an id with no foreign key behind it.
+ * Ledger/payment totals are aggregated by MySQL. Detail tables are read in
+ * stable id-keyset pages, and orphan checks use database-side LEFT JOINs. Only the
+ * first twenty examples per check are retained for display; counts are complete.
+ * The scan is read-only and returns exit code 1 when any drift is found.
  */
 
-const {
-  reconcileStock,
-  reconcileInvoicePayments,
-  checkInvoiceStatus,
-  findOrphans,
-  reconcileCustomerLots,
-  buildReport,
-} = require('../src/services/integrityCheck');
+const PAGE_SIZE = 1000;
+const SAMPLE_LIMIT = 20;
+const quantity = (value) => Math.round(Number(value || 0) * 1000) / 1000;
+const money = (value) => Math.round(Number(value || 0) * 100) / 100;
 
-const ids = (rows) => new Set(rows.map((r) => Number(r.id)));
+async function forEachPage(model, select, visitPage) {
+  let cursorId;
+  while (true) {
+    const rows = await model.findMany({
+      select,
+      orderBy: { id: 'asc' },
+      take: PAGE_SIZE,
+      ...(cursorId == null ? {} : { cursor: { id: cursorId }, skip: 1 }),
+    });
+    if (!rows.length) break;
+    // Related aggregates are scoped to this page so application memory stays
+    // bounded even when invoices and ledger rows grow for years.
+    await visitPage(rows);
+    cursorId = rows[rows.length - 1].id;
+    if (rows.length < PAGE_SIZE) break;
+  }
+}
 
-async function collect(prisma) {
-  const [items, ledger, invoices, payments, lots] = await Promise.all([
-    prisma.item.findMany({ select: { id: true, code: true, name: true, currentStock: true } }),
-    prisma.stockLedger.findMany({
-      select: { itemId: true, qtyIn: true, qtyOut: true, ownerType: true, customerMaterialLotId: true },
-    }),
-    prisma.invoice.findMany({ select: { id: true, number: true, total: true, amountPaid: true, status: true } }),
-    prisma.invoicePayment.findMany({ select: { invoiceId: true, amount: true } }),
-    prisma.customerMaterialLot.findMany({ select: { id: true, inwardNumber: true } }),
-  ]);
-
-  // the logical foreign keys: an id column with no constraint behind it, so
-  // the database cannot refuse an orphan
-  const [bomItems, srLines, prLines, jobcards, projects, challans, invoiceLines, grnLines, parties] =
-    await Promise.all([
-      prisma.bomItem.findMany({ select: { id: true, itemId: true } }),
-      prisma.salesReturnLine.findMany({ select: { id: true, invoiceLineId: true } }),
-      prisma.purchaseReturnLine.findMany({ select: { id: true, grnLineId: true } }),
-      prisma.jobcard.findMany({ select: { id: true, itemId: true } }),
-      prisma.project.findMany({ select: { id: true, partyId: true } }),
-      prisma.dispatchChallan.findMany({ select: { id: true, invoiceId: true } }),
-      prisma.invoiceLine.findMany({ select: { id: true } }),
-      prisma.grnLine.findMany({ select: { id: true } }),
-      prisma.party.findMany({ select: { id: true } }),
-    ]);
-
-  // Vendor-portal logins carry the party they act for. The column shipped
-  // without a foreign key behind it, so until that migration is applied the
-  // database cannot refuse a login pointing at a party that is gone -- and the
-  // migration that adds the constraint will fail if one already does. Checking
-  // it here is the pre-flight for exactly that.
-  const portalUsers = await prisma.user.findMany({ select: { id: true, partyId: true } });
-
+function section(id, label) {
   return {
-    items, ledger, invoices, payments, lots,
-    references: [
-      { label: 'BomItem.itemId -> Item', rows: bomItems, column: 'itemId', validIds: ids(items) },
-      { label: 'SalesReturnLine.invoiceLineId -> InvoiceLine', rows: srLines, column: 'invoiceLineId', validIds: ids(invoiceLines) },
-      { label: 'PurchaseReturnLine.grnLineId -> GrnLine', rows: prLines, column: 'grnLineId', validIds: ids(grnLines) },
-      { label: 'Jobcard.itemId -> Item', rows: jobcards, column: 'itemId', validIds: ids(items) },
-      { label: 'Project.partyId -> Party', rows: projects, column: 'partyId', validIds: ids(parties) },
-      { label: 'DispatchChallan.invoiceId -> Invoice', rows: challans, column: 'invoiceId', validIds: ids(invoices) },
-      { label: 'User.partyId -> Party (vendor portal login)', rows: portalUsers, column: 'partyId', validIds: ids(parties) },
-    ],
+    id, label, count: 0, findings: [],
+    add(finding) {
+      this.count += 1;
+      if (this.findings.length < SAMPLE_LIMIT) this.findings.push(finding);
+    },
   };
 }
 
-function report(data) {
-  return buildReport([
-    { id: 'stock', label: 'Item.currentStock vs company stock ledger', findings: reconcileStock(data) },
-    { id: 'payments', label: 'Invoice.amountPaid vs recorded payments', findings: reconcileInvoicePayments(data) },
-    { id: 'invoice-status', label: 'Invoice status vs amount paid', findings: checkInvoiceStatus(data) },
-    { id: 'customer-lots', label: 'Customer material lots vs their ledger', findings: reconcileCustomerLots(data) },
-    { id: 'orphans', label: 'Logical foreign keys with no constraint behind them', findings: findOrphans(data.references) },
+const ORPHAN_RELATIONS = [
+  { label: 'BomItem.itemId -> Item', table: 'BomItem', column: 'itemId', parent: 'Item' },
+  { label: 'SalesReturnLine.invoiceLineId -> InvoiceLine', table: 'SalesReturnLine', column: 'invoiceLineId', parent: 'InvoiceLine' },
+  { label: 'PurchaseReturnLine.grnLineId -> GrnLine', table: 'PurchaseReturnLine', column: 'grnLineId', parent: 'GrnLine' },
+  { label: 'Jobcard.itemId -> Item', table: 'Jobcard', column: 'itemId', parent: 'Item' },
+  { label: 'Project.partyId -> Party', table: 'Project', column: 'partyId', parent: 'Party' },
+  { label: 'DispatchChallan.invoiceId -> Invoice', table: 'DispatchChallan', column: 'invoiceId', parent: 'Invoice' },
+  { label: 'User.partyId -> Party (vendor portal login)', table: 'User', column: 'partyId', parent: 'Party' },
+];
+
+async function inspectOrphans(prisma) {
+  const result = section('orphans', 'Logical foreign keys with no constraint behind them');
+  for (const relation of ORPHAN_RELATIONS) {
+    // All identifiers are static constants above, never request/user input.
+    const from = `\`${relation.table}\` child LEFT JOIN \`${relation.parent}\` parent ON child.\`${relation.column}\` = parent.\`id\``;
+    const where = `child.\`${relation.column}\` IS NOT NULL AND parent.\`id\` IS NULL`;
+    const [countRows, samples] = await Promise.all([
+      prisma.$queryRawUnsafe(`SELECT COUNT(*) AS count FROM ${from} WHERE ${where}`),
+      prisma.$queryRawUnsafe(`SELECT child.\`id\` AS rowId, child.\`${relation.column}\` AS value FROM ${from} WHERE ${where} ORDER BY child.\`id\` LIMIT ${SAMPLE_LIMIT}`),
+    ]);
+    const count = Number(countRows[0]?.count || 0);
+    if (!count) continue;
+    result.count += count;
+    for (const row of samples) {
+      if (result.findings.length >= SAMPLE_LIMIT) break;
+      result.findings.push({ reference: relation.label, rowId: row.rowId, column: relation.column, value: Number(row.value) });
+    }
+  }
+  return result;
+}
+
+async function collect(prisma) {
+  const [itemCount, ledgerCount, invoiceCount] = await Promise.all([
+    prisma.item.count(),
+    prisma.stockLedger.count(),
+    prisma.invoice.count(),
   ]);
+
+  const stock = section('stock', 'Item.currentStock vs company stock ledger');
+  await forEachPage(prisma.item, { id: true, code: true, name: true, currentStock: true }, async (items) => {
+    const sums = await prisma.stockLedger.groupBy({
+      by: ['itemId'],
+      where: { ownerType: 'COMPANY', itemId: { in: items.map((item) => item.id) } },
+      _sum: { qtyIn: true, qtyOut: true },
+    });
+    const stockByItem = new Map(sums.map((row) => [
+      Number(row.itemId),
+      quantity(Number(row._sum.qtyIn || 0) - Number(row._sum.qtyOut || 0)),
+    ]));
+    for (const item of items) {
+      const stored = quantity(item.currentStock);
+      const derived = stockByItem.get(Number(item.id)) || 0;
+      if (stored !== derived) stock.add({ itemId: item.id, code: item.code, name: item.name, stored, derived, diff: quantity(stored - derived) });
+    }
+  });
+
+  const payments = section('payments', 'Invoice.amountPaid vs recorded payments');
+  const invoiceStatus = section('invoice-status', 'Invoice status vs amount paid');
+  await forEachPage(prisma.invoice, { id: true, number: true, total: true, amountPaid: true, status: true }, async (invoices) => {
+    const paymentSums = await prisma.invoicePayment.groupBy({
+      by: ['invoiceId'],
+      where: { invoiceId: { in: invoices.map((invoice) => invoice.id) } },
+      _sum: { amount: true },
+    });
+    const paidByInvoice = new Map(paymentSums.map((row) => [
+      Number(row.invoiceId), money(row._sum.amount),
+    ]));
+    for (const invoice of invoices) {
+      const stored = money(invoice.amountPaid);
+      const derived = paidByInvoice.get(Number(invoice.id)) || 0;
+      if (stored !== derived) payments.add({ invoiceId: invoice.id, number: invoice.number, stored, derived, diff: money(stored - derived) });
+
+      const total = money(invoice.total);
+      if (stored > total) invoiceStatus.add({ invoiceId: invoice.id, number: invoice.number, issue: 'paid more than total', total, paid: stored });
+      else if (invoice.status === 'PAID' && stored < total) invoiceStatus.add({ invoiceId: invoice.id, number: invoice.number, issue: 'marked PAID but not fully paid', total, paid: stored });
+      else if (invoice.status === 'PARTIALLY_PAID' && stored <= 0) invoiceStatus.add({ invoiceId: invoice.id, number: invoice.number, issue: 'marked PARTIALLY_PAID with no payment', total, paid: stored });
+    }
+  });
+
+  const customerLots = section('customer-lots', 'Customer material lots vs their ledger');
+  await forEachPage(prisma.customerMaterialLot, { id: true, inwardNumber: true }, async (lots) => {
+    const lotSums = await prisma.stockLedger.groupBy({
+      by: ['customerMaterialLotId'],
+      where: { customerMaterialLotId: { in: lots.map((lot) => lot.id) } },
+      _sum: { qtyIn: true, qtyOut: true },
+    });
+    const stockByLot = new Map(lotSums.map((row) => [
+      Number(row.customerMaterialLotId),
+      quantity(Number(row._sum.qtyIn || 0) - Number(row._sum.qtyOut || 0)),
+    ]));
+    for (const lot of lots) {
+      const derived = stockByLot.get(Number(lot.id)) || 0;
+      if (derived < 0) customerLots.add({ lotId: lot.id, inwardNumber: lot.inwardNumber, derived, issue: 'ledger sums below zero' });
+    }
+  });
+
+  const orphans = await inspectOrphans(prisma);
+  const checks = [stock, payments, invoiceStatus, customerLots, orphans].map((check) => ({
+    id: check.id, label: check.label, count: check.count,
+    status: check.count === 0 ? 'OK' : 'DRIFT', findings: check.findings,
+  }));
+
+  return { counts: { items: itemCount, ledger: ledgerCount, invoices: invoiceCount }, checks };
+}
+
+function report(data) {
+  return { ok: data.checks.every((check) => check.status === 'OK'), checks: data.checks };
 }
 
 async function main() {
   const prisma = require('../src/config/prisma');
   const data = await collect(prisma);
   const result = report(data);
-
-  console.log(`Integrity check — ${data.items.length} items, ${data.ledger.length} ledger rows, ${data.invoices.length} invoices\n`);
+  console.log(`Integrity check — ${data.counts.items} items, ${data.counts.ledger} ledger rows, ${data.counts.invoices} invoices\n`);
   for (const check of result.checks) {
     console.log(`  [${check.status === 'OK' ? 'OK   ' : 'DRIFT'}] ${check.label}${check.count ? ` — ${check.count}` : ''}`);
-    for (const f of check.findings.slice(0, 20)) console.log(`           ${JSON.stringify(f)}`);
-    if (check.count > 20) console.log(`           … and ${check.count - 20} more`);
+    for (const finding of check.findings) console.log(`           ${JSON.stringify(finding)}`);
+    if (check.count > check.findings.length) console.log(`           … and ${check.count - check.findings.length} more`);
   }
 
   if (result.ok) {
-    console.log('\nEvery cached total matches the rows it is derived from.');
+    console.log('\nEvery checked total matches the rows it is derived from.');
   } else {
     console.log('\nSomething does not add up. Nothing was changed — the ledger is the record of what happened,');
     console.log('so a drifting cache needs a decision (and usually an ADJUSTMENT entry), not a silent overwrite.');
@@ -106,10 +175,10 @@ async function main() {
 
 if (require.main === module) {
   main()
-    .catch((e) => { console.error(e.message); process.exitCode = 1; })
+    .catch((error) => { console.error(error.message); process.exitCode = 1; })
     .finally(async () => {
       try { await require('../src/config/prisma').$disconnect(); } catch { /* nothing to close */ }
     });
 }
 
-module.exports = { collect, report };
+module.exports = { collect, report, forEachPage, inspectOrphans };

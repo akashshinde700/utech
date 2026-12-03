@@ -88,7 +88,7 @@ export default function AssignmentsPage() {
     try {
       const [itemsRes, statsRes] = await Promise.all([
         api.get('/assignments', { params: { ...params, page, pageSize: 20 } }),
-        api.get('/assignments/stats', { params: departmentFilter ? { departmentId: departmentFilter } : {} }),
+        api.get('/assignments/stats', { params: { ...params } }),
       ]);
       setItems(itemsRes.data.items || []);
       setPagination(itemsRes.data.pagination || null);

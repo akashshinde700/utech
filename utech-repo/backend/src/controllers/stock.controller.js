@@ -140,7 +140,7 @@ async function adjust(req, res) {
   const n = Number(qty);
   const ledgerRow = await prisma.$transaction((tx) =>
     stockService.moveCompanyStock({
-      tx, itemId, refType: 'ADJUSTMENT',
+      tx, itemId, refType: 'ADJUSTMENT', req,
       qtyIn: n > 0 ? n : 0, qtyOut: n < 0 ? -n : 0,
       notes: notes || 'Manual adjustment', skipAudit: true,
     })
