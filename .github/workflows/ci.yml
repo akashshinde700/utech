@@ -42,8 +42,12 @@ jobs:
         with:
           node-version: 20
           cache: npm
-          cache-dependency-path: utech-repo/frontend/package-lock.json
+          cache-dependency-path: |
+            utech-repo/frontend/package-lock.json
+            utech-repo/backend/package-lock.json
       - run: npm ci
+      # Frontend parity tests import utilities from the backend package.
+      - run: npm ci --prefix ../backend
       - run: npm run lint
       - run: npm test
       - run: npm run build
@@ -110,8 +114,12 @@ jobs:
         with:
           node-version: 20
           cache: npm
-          cache-dependency-path: utech-repo/frontend/package-lock.json
+          cache-dependency-path: |
+            utech-repo/frontend/package-lock.json
+            utech-repo/backend/package-lock.json
       - run: npm ci
+      # Playwright starts the backend from this job's checkout and uses its server dependencies.
+      - run: npm ci --prefix ../backend
       # --with-deps for the system libraries; the suite itself launches the
       # @sparticuz/chromium build that playwright.config.js resolves when
       # E2E_CHROME_PATH is unset (it is set only on a developer machine).

@@ -183,11 +183,11 @@ const RESTRICTED_NAV_SECTIONS = [
     label: 'My Projects',
     icon: ClipboardList,
     items: [
-      { to: '/', label: 'My Projects', icon: ClipboardList },
+      { to: '/', label: 'My Projects', icon: ClipboardList, perm: 'jobcard.read' },
       // an operator's Task Progress checklist across every project — kept up
       // here, not inside a collapsed section, because it is their main screen
       { to: '/my-tasks', label: 'My Tasks', icon: CheckSquare, perm: 'task.progress' },
-      { to: '/assignments', label: 'My Drawing Assignments', icon: ListChecks },
+      { to: '/assignments', label: 'My Drawing Assignments', icon: ListChecks, perm: 'assignment.read' },
     ],
   },
   // scopeToDepartment roles (Department Head / Supervisor / Team Leader) land
@@ -256,7 +256,7 @@ export default function AppLayout() {
   // topbar user dropdown: closes on outside click AND Escape (shared hook)
   const userMenuRef = useRef(null);
   useClickOutside(userMenuRef, () => setUserOpen(false), { active: userOpen });
-  const isRestricted = user?.role === 'OPERATOR' || user?.role === 'Project Engineer' || !!user?.scopeToDepartment;
+  const isRestricted = user?.role === 'OPERATOR' || user?.role === 'Project Engineer' || user?.role === 'VENDOR' || !!user?.scopeToDepartment;
   const can = (key) => hasPermission(user, key);
   // hide links the role has no grant for; a section survives only while at
   // least one of its children is still visible
