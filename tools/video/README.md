@@ -73,7 +73,7 @@ Install OmniVoice in its own Python environment from [k2-fsa/OmniVoice](https://
 pip install git+https://github.com/k2-fsa/OmniVoice.git@4d5ed0f0621507e8aebd4560bde316549e85c553
 ```
 
-The OmniVoice model weights are downloaded by OmniVoice at runtime and are **not** stored in this repo. For best Hindi pronunciation, export and review the narration in Devanagari before synthesis:
+The OmniVoice model weights are downloaded by OmniVoice at runtime and are **not** stored in this repo. For best Hindi pronunciation, export and review the narration in Devanagari before synthesis (and before capturing screenshots, wait for toast notifications to dismiss, use clean demo names without raw timestamps, and verify each chapter screenshot lands on its intended page):
 
 ```bash
 python tools/video/prepare_omnivoice.py \
