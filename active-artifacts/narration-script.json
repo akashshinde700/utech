@@ -5,490 +5,490 @@
       "chapterId": "01-foundation",
       "startMs": 1448,
       "endMs": 13386,
-      "text": "UTech ERP me admin se login kiya. Ab pehle masters dekhte hain — parties aur items."
+      "text": "UTech ERP में एडमिन से लॉगिन किया। अब पहले मास्टर्स देखते हैं — पार्टीज़ और आइटम्स।"
     },
     {
       "id": "caption-002",
       "chapterId": "01-foundation",
       "startMs": 15333,
       "endMs": 25972,
-      "text": "Parties: customer aur vendor master. GSTIN, address aur contact sab yahan maintain hote hain."
+      "text": "पार्टीज़: कस्टमर और वेंडर मास्टर। GSTIN, एड्रेस और कॉन्टैक्ट सब यहाँ मेंटेन होते हैं।"
     },
     {
       "id": "caption-003",
       "chapterId": "01-foundation",
       "startMs": 27721,
       "endMs": 38358,
-      "text": "Items: raw material, service aur finished goods — rate, stock aur UOM ke saath."
+      "text": "आइटम्स: रॉ मटेरियल, सर्विस और फिनिश्ड गुड्स — रेट, स्टॉक और UOM के साथ।"
     },
     {
       "id": "caption-004",
       "chapterId": "01-foundation",
       "startMs": 40101,
       "endMs": 49435,
-      "text": "Users: operator se admin tak, role aur department ke saath user management."
+      "text": "यूज़र्स: ऑपरेटर से एडमिन तक, रोल और डिपार्टमेंट के साथ यूज़र मैनेजमेंट।"
     },
     {
       "id": "caption-005",
       "chapterId": "01-foundation",
       "startMs": 51184,
       "endMs": 61163,
-      "text": "Roles: har role ki permissions alag — login idhar hi banayi jaati hain."
+      "text": "रोल्स: हर रोल की परमिशन्स अलग — लॉगिन यहीं बनाई जाती हैं।"
     },
     {
       "id": "caption-006",
       "chapterId": "01-foundation",
       "startMs": 62918,
       "endMs": 70945,
-      "text": "Departments: Fabrication jaise shops, apne heads aur processes ke saath."
+      "text": "डिपार्टमेंट्स: फैब्रिकेशन जैसे शॉप्स, अपने हेड्स और प्रोसेस के साथ।"
     },
     {
       "id": "caption-007",
       "chapterId": "01-foundation",
       "startMs": 72696,
       "endMs": 82682,
-      "text": "Process Master: department ke process steps — task progress isi par chalta hai."
+      "text": "प्रोसेस मास्टर: डिपार्टमेंट के प्रोसेस स्टेप्स — टास्क प्रोग्रेस इसी पर चलता है।"
     },
     {
       "id": "caption-008",
       "chapterId": "01-foundation",
       "startMs": 84433,
       "endMs": 90499,
-      "text": "Machines: shop floor ki machines ka master."
+      "text": "मशीन्स: शॉप फ्लोर की मशीन्स का मास्टर।"
     },
     {
       "id": "caption-009",
       "chapterId": "01-foundation",
       "startMs": 92237,
       "endMs": 101571,
-      "text": "BOM: kisi finished item ko banane ke liye kitna raw material lagega."
+      "text": "BOM: किसी फिनिश्ड आइटम को बनाने के लिए कितना रॉ मटेरियल लगेगा।"
     },
     {
       "id": "caption-010",
       "chapterId": "01b-metal-calculator",
       "startMs": 103649,
       "endMs": 111023,
-      "text": "Metal Calculator: section ka weight aur rate turant nikaalein."
+      "text": "मेटल कैलकुलेटर: सेक्शन का वेट और रेट तुरंत निकालें।"
     },
     {
       "id": "caption-011",
       "chapterId": "01b-metal-calculator",
       "startMs": 114607,
       "endMs": 124589,
-      "text": "Size, metal aur rate daalne par weight per meter/meter length mil jaata hai."
+      "text": "साइज़, मेटल और रेट डालने पर वेट प्रति मीटर और कुल लंबाई मिल जाती है।"
     },
     {
       "id": "caption-012",
       "chapterId": "02-quotation",
       "startMs": 124595,
       "endMs": 134581,
-      "text": "Sales shuru hota hai quotation se — customer ko rate bhejne se pehle."
+      "text": "सेल्स शुरू होता है कोटेशन से — कस्टमर को रेट भेजने से पहले।"
     },
     {
       "id": "caption-013",
       "chapterId": "02-quotation",
       "startMs": 156911,
       "endMs": 166246,
-      "text": "Quotation draft ready — ise customer ko bhejte hain (Mark as Sent)."
+      "text": "कोटेशन ड्राफ्ट रेडी है — इसे कस्टमर को भेजते हैं (Mark as Sent)।"
     },
     {
       "id": "caption-014",
       "chapterId": "02-quotation",
       "startMs": 170230,
       "endMs": 180861,
-      "text": "Customer ne quote accept kar liya — ab ise invoice me convert karte hain."
+      "text": "कस्टमर ने कोट एक्सेप्ट कर लिया — अब इसे इनवॉइस में कन्वर्ट करते हैं।"
     },
     {
       "id": "caption-015",
       "chapterId": "02-quotation",
       "startMs": 182316,
       "endMs": 192955,
-      "text": "Convert se quotation ki lines seedha invoice me aa gayi — dobara typing nahi."
+      "text": "कन्वर्ट से कोटेशन की लाइन्स सीधा इनवॉइस में आ गईं — दोबारा टाइपिंग नहीं।"
     },
     {
       "id": "caption-016",
       "chapterId": "03-project-form",
       "startMs": 194361,
       "endMs": 205652,
-      "text": "Ab customer ka project banate hain — Jobcard. Drawing PDFs bhi isi me lagte hain."
+      "text": "अब कस्टमर का प्रोजेक्ट बनाते हैं — जॉबकार्ड। ड्रॉइंग PDFs भी इसी में लगते हैं।"
     },
     {
       "id": "caption-017",
       "chapterId": "03-project-form",
       "startMs": 213987,
       "endMs": 223314,
-      "text": "Material line me raw casting 120 pcs — production me consume hoga."
+      "text": "मटेरियल लाइन में रॉ कास्टिंग 120 पीस — प्रोडक्शन में कंज्यूम होगा।"
     },
     {
       "id": "caption-018",
       "chapterId": "03-project-form",
       "startMs": 225868,
       "endMs": 234542,
-      "text": "Teen drawing PDFs upload ho gayi — assembly, subpart aur bracket."
+      "text": "तीन ड्रॉइंग PDFs अपलोड हो गईं — असेंबली, सबपार्ट और ब्रैकेट।"
     },
     {
       "id": "caption-019",
       "chapterId": "03-project-form",
       "startMs": 237574,
       "endMs": 246253,
-      "text": "Jobcard ban gaya — project engineer assigned, drawings attached, status IN_PROGRESS."
+      "text": "जॉबकार्ड बन गया — प्रोजेक्ट इंजीनियर असाइन, ड्रॉइंग्स अटैच्ड, स्टेटस IN_PROGRESS।"
     },
     {
       "id": "caption-020",
       "chapterId": "04-assignment",
       "startMs": 248530,
       "endMs": 257863,
-      "text": "Project Engineer login — drawing ko Fabrication head ko assign karte hain."
+      "text": "प्रोजेक्ट इंजीनियर लॉगिन — ड्रॉइंग को फैब्रिकेशन हेड को असाइन करते हैं।"
     },
     {
       "id": "caption-021",
       "chapterId": "04-assignment",
       "startMs": 264695,
       "endMs": 275985,
-      "text": "Assignment ban gayi — head ko drawing mil gayi, due date aur priority ke saath."
+      "text": "असाइनमेंट बन गई — हेड को ड्रॉइंग मिल गई, ड्यू डेट और प्रायोरिटी के साथ।"
     },
     {
       "id": "caption-022",
       "chapterId": "04-assignment",
       "startMs": 278993,
       "endMs": 291592,
-      "text": "Department Head ka view — uski assignments ki list, isi se shop ka kaam shuru hota hai."
+      "text": "डिपार्टमेंट हेड का व्यू — उनकी असाइनमेंट्स की लिस्ट, इसी से शॉप का काम शुरू होता है।"
     },
     {
       "id": "caption-023",
       "chapterId": "05-task-progress",
       "startMs": 293317,
       "endMs": 302646,
-      "text": "Head task banata hai — process, operators aur due date ke saath."
+      "text": "हेड टास्क बनाता है — प्रोसेस, ऑपरेटर्स और ड्यू डेट के साथ।"
     },
     {
       "id": "caption-024",
       "chapterId": "05-task-progress",
       "startMs": 310255,
       "endMs": 320244,
-      "text": "Operator ka home — My Projects. Operator ko sirf apna kaam dikhta hai."
+      "text": "ऑपरेटर का होम — My Projects। ऑपरेटर को सिर्फ अपना काम दिखता है।"
     },
     {
       "id": "caption-025",
       "chapterId": "05-task-progress",
       "startMs": 322040,
       "endMs": 330067,
-      "text": "My Tasks: operator apna task IN_PROGRESS karta hai, phir complete."
+      "text": "My Tasks: ऑपरेटर अपना टास्क IN_PROGRESS करता है, फिर कम्प्लीट।"
     },
     {
       "id": "caption-026",
       "chapterId": "05-task-progress",
       "startMs": 332712,
       "endMs": 340737,
-      "text": "Task COMPLETED — operator ne 50 pcs machine kar diye."
+      "text": "टास्क COMPLETED — ऑपरेटर ने 50 पीस मशीन कर दिए।"
     },
     {
       "id": "caption-027",
       "chapterId": "06-production-stock",
       "startMs": 343240,
       "endMs": 352573,
-      "text": "Production batch banate hain — raw stock consume hoga, finished stock banega."
+      "text": "प्रोडक्शन बैच बनाते हैं — रॉ स्टॉक कंज्यूम होगा, फिनिश्ड स्टॉक बनेगा।"
     },
     {
       "id": "caption-028",
       "chapterId": "06-production-stock",
       "startMs": 392360,
       "endMs": 401041,
-      "text": "Production batches ki list — planned vs produced qty ek jagah."
+      "text": "प्रोडक्शन बैच की लिस्ट — प्लान्ड बनाम प्रोड्यूस्ड क्वांटिटी एक जगह।"
     },
     {
       "id": "caption-029",
       "chapterId": "06-production-stock",
       "startMs": 402992,
       "endMs": 411672,
-      "text": "Production Plan: kaunsa item kitna banana hai — planning ka view."
+      "text": "प्रोडक्शन प्लान: कौन-सा आइटम कितना बनाना है — प्लानिंग का व्यू।"
     },
     {
       "id": "caption-030",
       "chapterId": "06-production-stock",
       "startMs": 413614,
       "endMs": 422290,
-      "text": "Shifts: general/night shifts define karo — batches isi se judte hain."
+      "text": "शिफ्ट्स: जनरल और नाइट शिफ्ट्स डिफाइन करें — बैच इसी से जुड़ते हैं।"
     },
     {
       "id": "caption-031",
       "chapterId": "06-production-stock",
       "startMs": 423947,
       "endMs": 433928,
-      "text": "Stock: raw material minus hua, finished bracket 50 pcs plus — live ledger."
+      "text": "स्टॉक: रॉ मटेरियल माइनस हुआ, फिनिश्ड ब्रैकेट 50 पीस प्लस — लाइव लेजर।"
     },
     {
       "id": "caption-032",
       "chapterId": "07-defect-flow",
       "startMs": 433948,
       "endMs": 442628,
-      "text": "Quality check: pehle FAIL — rework ke liye project wapas khulega."
+      "text": "क्वालिटी चेक: पहले FAIL — रीवर्क के लिए प्रोजेक्ट वापस खुलेगा।"
     },
     {
       "id": "caption-033",
       "chapterId": "07-defect-flow",
       "startMs": 453118,
       "endMs": 465056,
-      "text": "FAIL hone par jobcard reopen ho gaya — jabb tak PASS nahi aata, complete nahi hoga."
+      "text": "FAIL होने पर जॉबकार्ड रीओपन हो गया — जब तक PASS नहीं आता, कम्प्लीट नहीं होगा।"
     },
     {
       "id": "caption-034",
       "chapterId": "07-defect-flow",
       "startMs": 471231,
       "endMs": 479911,
-      "text": "Rework ke baad PASS inspection — quality record clear ho gaya."
+      "text": "रीवर्क के बाद PASS इंस्पेक्शन — क्वालिटी रिकॉर्ड क्लियर हो गया।"
     },
     {
       "id": "caption-035",
       "chapterId": "07-defect-flow",
       "startMs": 482064,
       "endMs": 492050,
-      "text": "PASS inspection ka certificate print-ready milta hai — customer ko bhejne ke liye."
+      "text": "PASS इंस्पेक्शन का सर्टिफिकेट प्रिंट-रेडी मिलता है — कस्टमर को भेजने के लिए।"
     },
     {
       "id": "caption-036",
       "chapterId": "08-jobwork",
       "startMs": 492056,
       "endMs": 500083,
-      "text": "Jobwork: customer apna material laata hai — pehle inward entry."
+      "text": "जॉबवर्क: कस्टमर अपना मटेरियल लाता है — पहले इनवर्ड एंट्री।"
     },
     {
       "id": "caption-037",
       "chapterId": "08-jobwork",
       "startMs": 507865,
       "endMs": 517851,
-      "text": "Customer material lot ban gaya — 120 MS rounds, heat number ke saath."
+      "text": "कस्टमर मटेरियल लॉट बन गया — 120 MS राउंड्स, हीट नंबर के साथ।"
     },
     {
       "id": "caption-038",
       "chapterId": "08-jobwork",
       "startMs": 527626,
       "endMs": 536960,
-      "text": "Jobwork challan vendor ko gaya — customer ka material turn/deburr ke liye."
+      "text": "जॉबवर्क चालान वेंडर को गया — कस्टमर का मटेरियल टर्निंग और डिबरिंग के लिए।"
     },
     {
       "id": "caption-039",
       "chapterId": "08-jobwork",
       "startMs": 542152,
       "endMs": 552139,
-      "text": "Material wapas receive hua — qty aur weight verify karke entry hoti hai."
+      "text": "मटेरियल वापस रिसीव हुआ — क्वांटिटी और वेट वेरिफाई करके एंट्री होती है।"
     },
     {
       "id": "caption-040",
       "chapterId": "09-vendor-flow",
       "startMs": 555270,
       "endMs": 563297,
-      "text": "Vendor chain: PE vendor ko work order bhejta hai (VWO)."
+      "text": "वेंडर चेन: प्रोजेक्ट इंजीनियर वेंडर को वर्क ऑर्डर (VWO) भेजता है।"
     },
     {
       "id": "caption-041",
       "chapterId": "09-vendor-flow",
       "startMs": 568966,
       "endMs": 576336,
-      "text": "VWO vendor ko sent — priced lines ke saath."
+      "text": "VWO वेंडर को भेजा गया — प्राइस्ड लाइन्स के साथ।"
     },
     {
       "id": "caption-042",
       "chapterId": "09-vendor-flow",
       "startMs": 578367,
       "endMs": 587048,
-      "text": "VWO se Purchase Order ban gaya — admin approve karega (maker-checker)."
+      "text": "VWO से परचेज़ ऑर्डर बन गया — एडमिन अप्रूव करेगा (मेकर-चेकर)।"
     },
     {
       "id": "caption-043",
       "chapterId": "09-vendor-flow",
       "startMs": 592537,
       "endMs": 601866,
-      "text": "GRN: vendor ka material aaya, accepted/rejected qty ke saath stock me gaya."
+      "text": "GRN: वेंडर का मटेरियल आया, एक्सेप्टेड और रिजेक्टेड क्वांटिटी के साथ स्टॉक में गया।"
     },
     {
       "id": "caption-044",
       "chapterId": "09-vendor-flow",
       "startMs": 608676,
       "endMs": 618662,
-      "text": "Purchase return: 5 damaged pieces vendor ko wapas — stock aur ledger adjust."
+      "text": "परचेज़ रिटर्न: 5 डैमेज्ड पीस वेंडर को वापस — स्टॉक और लेजर एडजस्ट।"
     },
     {
       "id": "caption-045",
       "chapterId": "09-vendor-flow",
       "startMs": 620233,
       "endMs": 630218,
-      "text": "Purchase Suggestions: stock level dekh ke kya order karna chahiye — smart suggestion."
+      "text": "परचेज़ सजेशन्स: स्टॉक लेवल देखकर क्या ऑर्डर करना चाहिए — स्मार्ट सजेशन।"
     },
     {
       "id": "caption-046",
       "chapterId": "09-vendor-flow",
       "startMs": 631763,
       "endMs": 642401,
-      "text": "Back Orders: jo qty pending reh gayi (short shipment) wo yahan track hoti hai."
+      "text": "बैक ऑर्डर्स: जो क्वांटिटी पेंडिंग रह गई (शॉर्ट शिपमेंट), वो यहाँ ट्रैक होती है।"
     },
     {
       "id": "caption-047",
       "chapterId": "10-dispatch-invoice",
       "startMs": 642891,
       "endMs": 651572,
-      "text": "Final invoice banate hain — 50 finished brackets, GST ke saath."
+      "text": "फाइनल इनवॉइस बनाते हैं — 50 फिनिश्ड ब्रैकेट्स, GST के साथ।"
     },
     {
       "id": "caption-048",
       "chapterId": "10-dispatch-invoice",
       "startMs": 664761,
       "endMs": 674746,
-      "text": "50 brackets ke liye dispatch challan — vehicle aur driver detail ke saath."
+      "text": "50 ब्रैकेट्स के लिए डिस्पैच चालान — व्हीकल और ड्राइवर डिटेल के साथ।"
     },
     {
       "id": "caption-049",
       "chapterId": "10-dispatch-invoice",
       "startMs": 674902,
       "endMs": 685542,
-      "text": "E-way bill ka JSON derive ho jaata hai — transporter ko bhejne ke liye."
+      "text": "ई-वे बिल का JSON डिराइव हो जाता है — ट्रांसपोर्टर को भेजने के लिए।"
     },
     {
       "id": "caption-050",
       "chapterId": "11-sales-return-expense",
       "startMs": 686624,
       "endMs": 696607,
-      "text": "Sales return: invoice par customer ke 5 damaged pieces wapas record karte hain."
+      "text": "सेल्स रिटर्न: इनवॉइस पर कस्टमर के 5 डैमेज्ड पीस वापस रिकॉर्ड करते हैं।"
     },
     {
       "id": "caption-051",
       "chapterId": "11-sales-return-expense",
       "startMs": 699904,
       "endMs": 709239,
-      "text": "Return challan aur goods-received date enter karke physical receipt confirm karte hain."
+      "text": "रिटर्न चालान और गुड्स-रिसीव्ड डेट एंटर करके फिजिकल रिसीप्ट कन्फर्म करते हैं।"
     },
     {
       "id": "caption-052",
       "chapterId": "11-sales-return-expense",
       "startMs": 709473,
       "endMs": 723366,
-      "text": "Receipt save ho gayi — ab admin return approve aur process karke stock aur customer ledger adjust karta hai."
+      "text": "रिसीप्ट सेव हो गई — अब एडमिन रिटर्न अप्रूव और प्रोसेस करके स्टॉक और कस्टमर लेजर एडजस्ट करता है।"
     },
     {
       "id": "caption-053",
       "chapterId": "11-sales-return-expense",
       "startMs": 724725,
       "endMs": 735364,
-      "text": "Return status PROCESSED hai — receipt, approval, stock aur customer ledger ek flow me."
+      "text": "रिटर्न स्टेटस PROCESSED है — रिसीप्ट, अप्रूवल, स्टॉक और कस्टमर लेजर एक फ्लो में।"
     },
     {
       "id": "caption-054",
       "chapterId": "11-sales-return-expense",
       "startMs": 735723,
       "endMs": 744403,
-      "text": "Expenses: CNC hall ka power bill jaise recurring kharche book karo."
+      "text": "खर्चे: CNC हॉल का पावर बिल जैसे रिकरिंग खर्चे बुक करें।"
     },
     {
       "id": "caption-055",
       "chapterId": "11-sales-return-expense",
       "startMs": 745518,
       "endMs": 756152,
-      "text": "Customer 360 (Party Overview): bills, projects aur ledger — ek customer ki poori picture."
+      "text": "कस्टमर 360 (पार्टी ओवरव्यू): बिल्स, प्रोजेक्ट्स और लेजर — एक कस्टमर की पूरी पिक्चर।"
     },
     {
       "id": "caption-056",
       "chapterId": "11-sales-return-expense",
       "startMs": 756158,
       "endMs": 763532,
-      "text": "Invoice total/paid/balance aur linked projects sab isi page par."
+      "text": "इनवॉइस टोटल, पेड, बैलेंस और लिंक्ड प्रोजेक्ट्स सब इसी पेज पर।"
     },
     {
       "id": "caption-057",
       "chapterId": "12-vendor-portal",
       "startMs": 763605,
       "endMs": 772279,
-      "text": "Vendor portal: vendor apne alag account se sign in karta hai."
+      "text": "वेंडर पोर्टल: वेंडर अपने अलग अकाउंट से साइन इन करता है।"
     },
     {
       "id": "caption-058",
       "chapterId": "12-vendor-portal",
       "startMs": 773203,
       "endMs": 781227,
-      "text": "Vendor yahan apna scorecard aur pending purchase orders dekhta hai."
+      "text": "वेंडर यहाँ अपना स्कोरकार्ड और पेंडिंग परचेज़ ऑर्डर्स देखता है।"
     },
     {
       "id": "caption-059",
       "chapterId": "12-vendor-portal",
       "startMs": 781375,
       "endMs": 791362,
-      "text": "Vendor PO UI se acknowledge ho gaya — buyer ko update milta hai."
+      "text": "वेंडर PO यूआई से एक्नॉलेज हो गया — बायर को अपडेट मिलता है।"
     },
     {
       "id": "caption-060",
       "chapterId": "13-complete-reports",
       "startMs": 793478,
       "endMs": 802812,
-      "text": "Project complete karte hain — sab tasks done, quality PASS, production booked."
+      "text": "प्रोजेक्ट कम्प्लीट करते हैं — सब टास्क्स डन, क्वालिटी PASS, प्रोडक्शन बुक्ड।"
     },
     {
       "id": "caption-061",
       "chapterId": "13-complete-reports",
       "startMs": 803610,
       "endMs": 811634,
-      "text": "Project COMPLETED — order se dispatch tak poora flow complete."
+      "text": "प्रोजेक्ट COMPLETED — ऑर्डर से डिस्पैच तक पूरा फ्लो कम्प्लीट।"
     },
     {
       "id": "caption-062",
       "chapterId": "13-complete-reports",
       "startMs": 813985,
       "endMs": 822013,
-      "text": "Reports: sales, purchase, stock aur party ledger ke ready reports."
+      "text": "रिपोर्ट्स: सेल्स, परचेज़, स्टॉक और पार्टी लेजर के रेडी रिपोर्ट्स।"
     },
     {
       "id": "caption-063",
       "chapterId": "13-complete-reports",
       "startMs": 824360,
       "endMs": 833694,
-      "text": "Receivables Aging: kis customer se kitna paisa pending hai, kitne din se."
+      "text": "रिसीवेबल्स एजिंग: किस कस्टमर से कितना पैसा पेंडिंग है, कितने दिन से।"
     },
     {
       "id": "caption-064",
       "chapterId": "13-complete-reports",
       "startMs": 836040,
       "endMs": 842760,
-      "text": "Sales Analytics: top customers, monthly trend, revenue graph."
+      "text": "सेल्स एनालिटिक्स: टॉप कस्टमर्स, मंथली ट्रेंड और रेवेन्यू ग्राफ।"
     },
     {
       "id": "caption-065",
       "chapterId": "13-complete-reports",
       "startMs": 845109,
       "endMs": 851179,
-      "text": "Production Analytics: department-wise output aur batch performance."
+      "text": "प्रोडक्शन एनालिटिक्स: डिपार्टमेंट-वाइज़ आउटपुट और बैच परफॉर्मेंस।"
     },
     {
       "id": "caption-066",
       "chapterId": "13-complete-reports",
       "startMs": 853528,
       "endMs": 859597,
-      "text": "Inventory Analytics: stock movement aur consumption pattern."
+      "text": "इन्वेंटरी एनालिटिक्स: स्टॉक मूवमेंट और कंजम्पशन पैटर्न।"
     },
     {
       "id": "caption-067",
       "chapterId": "13-complete-reports",
       "startMs": 861998,
       "endMs": 871326,
-      "text": "ABC Analysis: kaunsa item sabse valuable hai (A) aur kaunsa low-value (C)."
+      "text": "ABC एनालिसिस: कौन-सा आइटम सबसे वैल्यूएबल है (A) और कौन-सा लो-वैल्यू (C)।"
     },
     {
       "id": "caption-068",
       "chapterId": "13-complete-reports",
       "startMs": 873676,
       "endMs": 881050,
-      "text": "GST Returns: outward-inward tax ka reconciliation view — GSTR-style."
+      "text": "GST रिटर्न्स: आउटवर्ड-इनवर्ड टैक्स का रिकंसिलिएशन व्यू — GSTR-स्टाइल।"
     },
     {
       "id": "caption-069",
       "chapterId": "13-complete-reports",
       "startMs": 883391,
       "endMs": 891418,
-      "text": "Email outbox: quotations, invoices aur POs ka bheja hua record."
+      "text": "ईमेल आउटबॉक्स: कोटेशन्स, इनवॉइस और POs का भेजा हुआ रिकॉर्ड।"
     },
     {
       "id": "caption-070",
       "chapterId": "13-complete-reports",
       "startMs": 891904,
       "endMs": 901885,
-      "text": "Dashboard: business ka ek Nazar me haal — poora UTech ERP walk-through complete."
+      "text": "डैशबोर्ड: बिज़नेस का एक नज़र में हाल — पूरा UTech ERP वॉक-थ्रू कम्प्लीट।"
     }
   ]
 }
