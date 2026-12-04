@@ -77,7 +77,7 @@ async function operatorCompletes(page, email, taskTitle) {
 
 async function createTaskViaUi(page, { jobcardNumber, processName, title, operators, approval = false }) {
   await page.goto('/tasks');
-  await page.getByRole('button', { name: 'Add Task' }).click();
+  await page.getByRole('button', { name: 'Add Task' }).first().click();
   const dialog = page.getByRole('dialog', { name: 'Add Task' });
   await expect(dialog).toBeVisible();
   await pickOption(page, 'task-jobcard', jobcardNumber, jobcardNumber);
