@@ -163,8 +163,8 @@ export default function JobcardsPage() {
           { key: 'party', title: 'Party', render: (r) => r.party?.name || '—' },
           { key: 'projectNumber', title: 'Project No', render: (r) => r.projectNumber || '—' },
           { key: 'assignedOperator', title: 'Engineer', render: (r) => r.assignedOperator?.name || '—' },
-          { key: 'qtyOrdered', title: 'Ordered', render: (r) => Number(r.qtyOrdered) },
-          { key: 'qtyProduced', title: 'Produced', render: (r) => Number(r.qtyProduced) },
+          { key: 'qtyOrdered', title: 'Ordered', render: (r) => Number(r.qtyOrdered || 0) },
+          { key: 'qtyProduced', title: 'Produced', render: (r) => Number(r.qtyProduced || 0) },
           { key: 'status', title: 'Status', render: (r) => <Badge status={r.status}>{r.status}</Badge> },
           ...(canDelete ? [{ key: '__act', title: '', width: 60, render: (r) => (
             <button className="btn-danger !px-2 !py-1" aria-label={`Delete jobcard ${r.number}`} onClick={(e) => { e.stopPropagation(); setConfirmDelete(r); }}><Trash2 className="w-3.5 h-3.5" /></button>
