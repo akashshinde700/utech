@@ -30,8 +30,9 @@ npm run test:e2e
 
 The end-to-end suite creates and changes records in a temporary in-memory demo
 stack. Never point it at production or important data. To target an external
-disposable server, follow the `E2E_CONFIRM_DISPOSABLE=1` guard in the parent
-README.
+disposable server, set `E2E_CONFIRM_DISPOSABLE=1` and `E2E_BASE_URL`. On local
+developer machines, set `E2E_CHROME_PATH` to your system Chrome/Chromium
+executable if `@sparticuz/chromium` is not compatible with your OS.
 
 ## Authentication and integrations
 

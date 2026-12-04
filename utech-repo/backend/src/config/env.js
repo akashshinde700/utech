@@ -52,6 +52,9 @@ if (fatal.length) {
 
 // A single origin is fine for most deployments, but a comma-separated list lets
 // the API serve, say, an internal hostname and a public domain at once.
+if (isProd && !process.env.CORS_ORIGIN) {
+  console.warn('[env] WARNING: CORS_ORIGIN is not set in production — defaulting to http://localhost:5173');
+}
 const CORS_ORIGIN = (process.env.CORS_ORIGIN || 'http://localhost:5173')
   .split(',')
   .map((s) => s.trim())

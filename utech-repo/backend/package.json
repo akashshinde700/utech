@@ -17,6 +17,7 @@
     "lint": "eslint src --ext .js",
     "test": "vitest run",
     "test:watch": "vitest",
+    "test:coverage": "vitest run --coverage",
     "db:check-integrity": "node prisma/checkIntegrity.js",
     "items:recompute-weights": "node prisma/recomputeItemWeights.js"
   },
@@ -49,7 +50,8 @@
     "prisma": "^5.22.0",
     "supertest": "^7.3.1",
     "vite": "^8.3.5",
-    "vitest": "^5.0.5"
+    "vitest": "^5.0.5",
+    "@vitest/coverage-v8": "^5.0.5"
   },
   "engines": {
     "node": ">=20.19"

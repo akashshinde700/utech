@@ -1,6 +1,9 @@
 {
   "name": "utech-erp",
   "private": true,
+  "engines": {
+    "node": ">=20.19"
+  },
   "scripts": {
     "lint": "npm --prefix backend run lint && npm --prefix frontend run lint",
     "test": "npm --prefix backend test && npm --prefix frontend test",

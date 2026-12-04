@@ -98,7 +98,7 @@ const authLimiter = rateLimit({
     }),
 });
 app.use([
-  '/api/auth/login', '/api/auth/otp/request', '/api/auth/otp/verify', '/api/auth/password/reset',
+  '/api/auth/login', '/api/auth/otp/request', '/api/auth/otp/verify', '/api/auth/password/reset', '/api/auth/change-password',
 ], authLimiter);
 
 // Business uploads are private. They are served only by the attachment and

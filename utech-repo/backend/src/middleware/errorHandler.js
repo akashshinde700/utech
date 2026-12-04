@@ -31,8 +31,13 @@ function prettifyPath(path = []) {
 }
 
 // Centralized error handler. Translates known Prisma + Zod errors into clean JSON.
-module.exports = function errorHandler(err, _req, res, _next) {
-  if (process.env.NODE_ENV !== 'test') console.error('[error]', err.message);
+module.exports = function errorHandler(err, req, res, _next) {
+  if (process.env.NODE_ENV !== 'test') {
+    const status = err && err.statusCode ? err.statusCode : 500;
+    const prefix = `[error] ${req.method} ${req.originalUrl}`;
+    if (status >= 500 && err && err.stack) console.error(prefix, err.stack);
+    else console.error(prefix, err && err.message);
+  }
 
   // Multer (file upload) errors — thrown by the upload middleware itself,
   // before the route handler runs, so they'd otherwise fall through to a

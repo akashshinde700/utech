@@ -28,9 +28,21 @@ const upload = multer({
   limits: { fileSize: env.MAX_UPLOAD_MB * 1024 * 1024 },
   fileFilter: (_req, file, cb) => {
     const ext = path.extname(file.originalname).toLowerCase();
-    cb(null, IMAGE_TYPES[ext] === String(file.mimetype || '').toLowerCase());
+    const mime = String(file.mimetype || '').toLowerCase();
+    if (IMAGE_TYPES[ext] !== mime) {
+      return cb(new HttpError(400, `Image type not allowed (${ext || 'no extension'} / ${mime || 'unknown mime'})`));
+    }
+    return cb(null, true);
   },
 });
+
+function parsePositiveId(value, label = 'id') {
+  const raw = String(value ?? '');
+  if (!/^[1-9]\d*$/.test(raw) || !Number.isSafeInteger(Number(raw))) {
+    throw new HttpError(400, `Invalid ${label}`);
+  }
+  return Number(raw);
+}
 
 async function list(_req, res) {
   const templates = await prisma.quotationTemplate.findMany({ orderBy: { name: 'asc' } });
@@ -58,7 +70,7 @@ async function create(req, res) {
 }
 
 async function update(req, res) {
-  const id = parseInt(req.params.id, 10);
+  const id = parsePositiveId(req.params.id, 'template id');
   const { name, headerText, footerText, isDefault, headerImageName, headerImageStoredName, footerImageName, footerImageStoredName } = req.body;
   if (isDefault) await prisma.quotationTemplate.updateMany({ data: { isDefault: false } });
   const t = await prisma.quotationTemplate.update({
