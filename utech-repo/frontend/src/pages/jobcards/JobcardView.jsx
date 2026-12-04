@@ -395,9 +395,9 @@ export default function JobcardView() {
 
         <div className="grid grid-cols-3 gap-4">
           {[
-            { label: 'Ordered', value: Number(jc.qtyOrdered), color: 'text-brand-600' },
-            { label: 'Produced', value: Number(jc.qtyProduced), color: 'text-success-600' },
-            { label: 'Rejected', value: Number(jc.qtyRejected), color: 'text-danger-600' },
+            { label: 'Ordered', value: Number(jc.qtyOrdered || 0), color: 'text-brand-600' },
+            { label: 'Produced', value: Number(jc.qtyProduced || 0), color: 'text-success-600' },
+            { label: 'Rejected', value: Number(jc.qtyRejected || 0), color: 'text-danger-600' },
           ].map((s) => (
             <div key={s.label} className="bg-slate-50 rounded-xl p-4 border border-slate-100 text-center">
               <div className={`text-2xl font-bold ${s.color}`}>{s.value}</div>
@@ -418,7 +418,7 @@ export default function JobcardView() {
                 {jc.lines?.length === 0 ? (
                   <tr><td colSpan={4} className="px-4 py-8 text-sm text-slate-400 text-center">No materials</td></tr>
                 ) : (jc.lines || []).map((l) => (
-                  <tr key={l.id}><td className="table-td font-medium">{l.item?.name || l.itemName || '—'}</td><td className="table-td">{Number(l.qty)}</td><td className="table-td">{l.uomCode || '—'}</td><td className="table-td">{l.notes || '—'}</td></tr>
+                  <tr key={l.id}><td className="table-td font-medium">{l.item?.name || l.itemName || '—'}</td><td className="table-td">{Number(l.qty || 0)}</td><td className="table-td">{l.uomCode || '—'}</td><td className="table-td">{l.notes || '—'}</td></tr>
                 ))}
               </tbody>
             </table>
