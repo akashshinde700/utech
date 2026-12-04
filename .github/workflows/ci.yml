@@ -131,3 +131,12 @@ jobs:
           name: playwright-report
           path: utech-repo/frontend/playwright-report
           retention-days: 7
+
+  video-pipeline:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python3 -m unittest tools/video/test_pipeline.py
