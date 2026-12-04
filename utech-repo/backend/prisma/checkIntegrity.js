@@ -54,15 +54,24 @@ const ORPHAN_RELATIONS = [
   { label: 'User.partyId -> Party (vendor portal login)', table: 'User', column: 'partyId', parent: 'Party' },
 ];
 
+function assertSafeIdentifier(name) {
+  if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(String(name || ''))) {
+    throw new Error(`Unsafe SQL identifier: ${name}`);
+  }
+  return name;
+}
+
 async function inspectOrphans(prisma) {
   const result = section('orphans', 'Logical foreign keys with no constraint behind them');
   for (const relation of ORPHAN_RELATIONS) {
-    // All identifiers are static constants above, never request/user input.
-    const from = `\`${relation.table}\` child LEFT JOIN \`${relation.parent}\` parent ON child.\`${relation.column}\` = parent.\`id\``;
-    const where = `child.\`${relation.column}\` IS NOT NULL AND parent.\`id\` IS NULL`;
+    const table = assertSafeIdentifier(relation.table);
+    const parent = assertSafeIdentifier(relation.parent);
+    const column = assertSafeIdentifier(relation.column);
+    const from = `\`${table}\` child LEFT JOIN \`${parent}\` parent ON child.\`${column}\` = parent.\`id\``;
+    const where = `child.\`${column}\` IS NOT NULL AND parent.\`id\` IS NULL`;
     const [countRows, samples] = await Promise.all([
       prisma.$queryRawUnsafe(`SELECT COUNT(*) AS count FROM ${from} WHERE ${where}`),
-      prisma.$queryRawUnsafe(`SELECT child.\`id\` AS rowId, child.\`${relation.column}\` AS value FROM ${from} WHERE ${where} ORDER BY child.\`id\` LIMIT ${SAMPLE_LIMIT}`),
+      prisma.$queryRawUnsafe(`SELECT child.\`id\` AS rowId, child.\`${column}\` AS value FROM ${from} WHERE ${where} ORDER BY child.\`id\` LIMIT ${SAMPLE_LIMIT}`),
     ]);
     const count = Number(countRows[0]?.count || 0);
     if (!count) continue;

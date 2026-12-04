@@ -120,10 +120,9 @@ jobs:
       - run: npm ci
       # Playwright starts the backend from this job's checkout and uses its server dependencies.
       - run: npm ci --prefix ../backend
-      # --with-deps for the system libraries; the suite itself launches the
-      # @sparticuz/chromium build that playwright.config.js resolves when
-      # E2E_CHROME_PATH is unset (it is set only on a developer machine).
-      - run: npx playwright install --with-deps chromium
+      # Install only system libraries; the suite launches the @sparticuz/chromium
+      # build that playwright.config.js resolves when E2E_CHROME_PATH is unset.
+      - run: npx playwright install-deps chromium
       - run: npm run test:e2e
       - uses: actions/upload-artifact@v4
         if: failure()
