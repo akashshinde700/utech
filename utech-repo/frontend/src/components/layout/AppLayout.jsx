@@ -339,7 +339,7 @@ export default function AppLayout() {
     masters: false,
     'task-management': false,
     'vendor-chain': false,
-    'vendor-portal': false,
+    'vendor-portal': true,
     sales: false,
     'company-inventory': false,
     'customer-inventory': false,
@@ -369,7 +369,7 @@ export default function AppLayout() {
         return next;
       });
     }
-  }, [location.pathname, location.search]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [location.pathname, location.search, user?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (!mobileNavOpen) return undefined;

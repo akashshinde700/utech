@@ -12,6 +12,7 @@ repository root because GitHub only loads workflows from `.github/workflows`.
 - [Hinglish beginner guide](./utech-repo/BEGINNER_GUIDE_HINGLISH.md)
 - [Backup, restore and integrity monitoring](./utech-repo/docs/BACKUP_AND_RESTORE.md)
 - [GST exports and Tally integration](./utech-repo/docs/GST_AND_TALLY.md)
+- [Actual-screen training video pipeline (Brag + OmniVoice)](./tools/video/README.md)
 
 The stack is Node.js (see each `package.json` engine; currently Node **20.19+**),
 Express, Prisma, MySQL, React and Vite. For a temporary demo or the full

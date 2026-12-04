@@ -1,0 +1,3 @@
+Quote -> CAD drawing assignment -> shop-floor batches -> QC pass certificate -> Vendor Portal -> E-Way Bill JSON, all in one manufacturing workspace. Built U-Tech ERP so nothing ships with an open quality fail or an untracked challan.
+
+Music: Sascha Ende, ende.app (CC BY 4.0)
