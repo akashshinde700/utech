@@ -1,0 +1,70 @@
+{"id": "caption-001", "text": "UTech ERP me admin se login kiya. Ab pehle masters dekhte hain — parties aur items.", "language_id": "hi", "speed": 1.0, "instruct": "clear warm Indian female instructor voice"}
+{"id": "caption-002", "text": "Parties: customer aur vendor master. GSTIN, address aur contact sab yahan maintain hote hain.", "language_id": "hi", "speed": 1.0, "instruct": "clear warm Indian female instructor voice"}
+{"id": "caption-003", "text": "Items: raw material, service aur finished goods — rate, stock aur UOM ke saath.", "language_id": "hi", "speed": 1.0, "instruct": "clear warm Indian female instructor voice"}
+{"id": "caption-004", "text": "Users: operator se admin tak, role aur department ke saath user management.", "language_id": "hi", "speed": 1.0, "instruct": "clear warm Indian female instructor voice"}
+{"id": "caption-005", "text": "Roles: har role ki permissions alag — login idhar hi banayi jaati hain.", "language_id": "hi", "speed": 1.0, "instruct": "clear warm Indian female instructor voice"}
+{"id": "caption-006", "text": "Departments: Fabrication jaise shops, apne heads aur processes ke saath.", "language_id": "hi", "speed": 1.0, "instruct": "clear warm Indian female instructor voice"}
+{"id": "caption-007", "text": "Process Master: department ke process steps — task progress isi par chalta hai.", "language_id": "hi", "speed": 1.0, "instruct": "clear warm Indian female instructor voice"}
+{"id": "caption-008", "text": "Machines: shop floor ki machines ka master.", "language_id": "hi", "speed": 1.0, "instruct": "clear warm Indian female instructor voice"}
+{"id": "caption-009", "text": "BOM: kisi finished item ko banane ke liye kitna raw material lagega.", "language_id": "hi", "speed": 1.0, "instruct": "clear warm Indian female instructor voice"}
+{"id": "caption-010", "text": "Metal Calculator: section ka weight aur rate turant nikaalein.", "language_id": "hi", "speed": 1.0, "instruct": "clear warm Indian female instructor voice"}
+{"id": "caption-011", "text": "Size, metal aur rate daalne par weight per meter/meter length mil jaata hai.", "language_id": "hi", "speed": 1.0, "instruct": "clear warm Indian female instructor voice"}
+{"id": "caption-012", "text": "Sales shuru hota hai quotation se — customer ko rate bhejne se pehle.", "language_id": "hi", "speed": 1.0, "instruct": "clear warm Indian female instructor voice"}
+{"id": "caption-013", "text": "Quotation draft ready — ise customer ko bhejte hain (Mark as Sent).", "language_id": "hi", "speed": 1.0, "instruct": "clear warm Indian female instructor voice"}
+{"id": "caption-014", "text": "Customer ne quote accept kar liya — ab ise invoice me convert karte hain.", "language_id": "hi", "speed": 1.0, "instruct": "clear warm Indian female instructor voice"}
+{"id": "caption-015", "text": "Convert se quotation ki lines seedha invoice me aa gayi — dobara typing nahi.", "language_id": "hi", "speed": 1.0, "instruct": "clear warm Indian female instructor voice"}
+{"id": "caption-016", "text": "Ab customer ka project banate hain — Jobcard. Drawing PDFs bhi isi me lagte hain.", "language_id": "hi", "speed": 1.0, "instruct": "clear warm Indian female instructor voice"}
+{"id": "caption-017", "text": "Material line me raw casting 120 pcs — production me consume hoga.", "language_id": "hi", "speed": 1.0, "instruct": "clear warm Indian female instructor voice"}
+{"id": "caption-018", "text": "Teen drawing PDFs upload ho gayi — assembly, subpart aur bracket.", "language_id": "hi", "speed": 1.0, "instruct": "clear warm Indian female instructor voice"}
+{"id": "caption-019", "text": "Jobcard ban gaya — project engineer assigned, drawings attached, status IN_PROGRESS.", "language_id": "hi", "speed": 1.0, "instruct": "clear warm Indian female instructor voice"}
+{"id": "caption-020", "text": "Project Engineer login — drawing ko Fabrication head ko assign karte hain.", "language_id": "hi", "speed": 1.0, "instruct": "clear warm Indian female instructor voice"}
+{"id": "caption-021", "text": "Assignment ban gayi — head ko drawing mil gayi, due date aur priority ke saath.", "language_id": "hi", "speed": 1.0, "instruct": "clear warm Indian female instructor voice"}
+{"id": "caption-022", "text": "Department Head ka view — uski assignments ki list, isi se shop ka kaam shuru hota hai.", "language_id": "hi", "speed": 1.0, "instruct": "clear warm Indian female instructor voice"}
+{"id": "caption-023", "text": "Head task banata hai — process, operators aur due date ke saath.", "language_id": "hi", "speed": 1.0, "instruct": "clear warm Indian female instructor voice"}
+{"id": "caption-024", "text": "Operator ka home — My Projects. Operator ko sirf apna kaam dikhta hai.", "language_id": "hi", "speed": 1.0, "instruct": "clear warm Indian female instructor voice"}
+{"id": "caption-025", "text": "My Tasks: operator apna task IN_PROGRESS karta hai, phir complete.", "language_id": "hi", "speed": 1.0, "instruct": "clear warm Indian female instructor voice"}
+{"id": "caption-026", "text": "Task COMPLETED — operator ne 50 pcs machine kar diye.", "language_id": "hi", "speed": 1.0, "instruct": "clear warm Indian female instructor voice"}
+{"id": "caption-027", "text": "Production batch banate hain — raw stock consume hoga, finished stock banega.", "language_id": "hi", "speed": 1.0, "instruct": "clear warm Indian female instructor voice"}
+{"id": "caption-028", "text": "Production batches ki list — planned vs produced qty ek jagah.", "language_id": "hi", "speed": 1.0, "instruct": "clear warm Indian female instructor voice"}
+{"id": "caption-029", "text": "Production Plan: kaunsa item kitna banana hai — planning ka view.", "language_id": "hi", "speed": 1.0, "instruct": "clear warm Indian female instructor voice"}
+{"id": "caption-030", "text": "Shifts: general/night shifts define karo — batches isi se judte hain.", "language_id": "hi", "speed": 1.0, "instruct": "clear warm Indian female instructor voice"}
+{"id": "caption-031", "text": "Stock: raw material minus hua, finished bracket 50 pcs plus — live ledger.", "language_id": "hi", "speed": 1.0, "instruct": "clear warm Indian female instructor voice"}
+{"id": "caption-032", "text": "Quality check: pehle FAIL — rework ke liye project wapas khulega.", "language_id": "hi", "speed": 1.0, "instruct": "clear warm Indian female instructor voice"}
+{"id": "caption-033", "text": "FAIL hone par jobcard reopen ho gaya — jabb tak PASS nahi aata, complete nahi hoga.", "language_id": "hi", "speed": 1.0, "instruct": "clear warm Indian female instructor voice"}
+{"id": "caption-034", "text": "Rework ke baad PASS inspection — quality record clear ho gaya.", "language_id": "hi", "speed": 1.0, "instruct": "clear warm Indian female instructor voice"}
+{"id": "caption-035", "text": "PASS inspection ka certificate print-ready milta hai — customer ko bhejne ke liye.", "language_id": "hi", "speed": 1.0, "instruct": "clear warm Indian female instructor voice"}
+{"id": "caption-036", "text": "Jobwork: customer apna material laata hai — pehle inward entry.", "language_id": "hi", "speed": 1.0, "instruct": "clear warm Indian female instructor voice"}
+{"id": "caption-037", "text": "Customer material lot ban gaya — 120 MS rounds, heat number ke saath.", "language_id": "hi", "speed": 1.0, "instruct": "clear warm Indian female instructor voice"}
+{"id": "caption-038", "text": "Jobwork challan vendor ko gaya — customer ka material turn/deburr ke liye.", "language_id": "hi", "speed": 1.0, "instruct": "clear warm Indian female instructor voice"}
+{"id": "caption-039", "text": "Material wapas receive hua — qty aur weight verify karke entry hoti hai.", "language_id": "hi", "speed": 1.0, "instruct": "clear warm Indian female instructor voice"}
+{"id": "caption-040", "text": "Vendor chain: PE vendor ko work order bhejta hai (VWO).", "language_id": "hi", "speed": 1.0, "instruct": "clear warm Indian female instructor voice"}
+{"id": "caption-041", "text": "VWO vendor ko sent — priced lines ke saath.", "language_id": "hi", "speed": 1.0, "instruct": "clear warm Indian female instructor voice"}
+{"id": "caption-042", "text": "VWO se Purchase Order ban gaya — admin approve karega (maker-checker).", "language_id": "hi", "speed": 1.0, "instruct": "clear warm Indian female instructor voice"}
+{"id": "caption-043", "text": "GRN: vendor ka material aaya, accepted/rejected qty ke saath stock me gaya.", "language_id": "hi", "speed": 1.0, "instruct": "clear warm Indian female instructor voice"}
+{"id": "caption-044", "text": "Purchase return: 5 damaged pieces vendor ko wapas — stock aur ledger adjust.", "language_id": "hi", "speed": 1.0, "instruct": "clear warm Indian female instructor voice"}
+{"id": "caption-045", "text": "Purchase Suggestions: stock level dekh ke kya order karna chahiye — smart suggestion.", "language_id": "hi", "speed": 1.0, "instruct": "clear warm Indian female instructor voice"}
+{"id": "caption-046", "text": "Back Orders: jo qty pending reh gayi (short shipment) wo yahan track hoti hai.", "language_id": "hi", "speed": 1.0, "instruct": "clear warm Indian female instructor voice"}
+{"id": "caption-047", "text": "Final invoice banate hain — 50 finished brackets, GST ke saath.", "language_id": "hi", "speed": 1.0, "instruct": "clear warm Indian female instructor voice"}
+{"id": "caption-048", "text": "50 brackets ke liye dispatch challan — vehicle aur driver detail ke saath.", "language_id": "hi", "speed": 1.0, "instruct": "clear warm Indian female instructor voice"}
+{"id": "caption-049", "text": "E-way bill ka JSON derive ho jaata hai — transporter ko bhejne ke liye.", "language_id": "hi", "speed": 1.0, "instruct": "clear warm Indian female instructor voice"}
+{"id": "caption-050", "text": "Sales return: invoice par customer ke 5 damaged pieces wapas record karte hain.", "language_id": "hi", "speed": 1.0, "instruct": "clear warm Indian female instructor voice"}
+{"id": "caption-051", "text": "Return challan aur goods-received date enter karke physical receipt confirm karte hain.", "language_id": "hi", "speed": 1.0, "instruct": "clear warm Indian female instructor voice"}
+{"id": "caption-052", "text": "Receipt save ho gayi — ab admin return approve aur process karke stock aur customer ledger adjust karta hai.", "language_id": "hi", "speed": 1.0, "instruct": "clear warm Indian female instructor voice"}
+{"id": "caption-053", "text": "Return status PROCESSED hai — receipt, approval, stock aur customer ledger ek flow me.", "language_id": "hi", "speed": 1.0, "instruct": "clear warm Indian female instructor voice"}
+{"id": "caption-054", "text": "Expenses: CNC hall ka power bill jaise recurring kharche book karo.", "language_id": "hi", "speed": 1.0, "instruct": "clear warm Indian female instructor voice"}
+{"id": "caption-055", "text": "Customer 360 (Party Overview): bills, projects aur ledger — ek customer ki poori picture.", "language_id": "hi", "speed": 1.0, "instruct": "clear warm Indian female instructor voice"}
+{"id": "caption-056", "text": "Invoice total/paid/balance aur linked projects sab isi page par.", "language_id": "hi", "speed": 1.0, "instruct": "clear warm Indian female instructor voice"}
+{"id": "caption-057", "text": "Vendor portal: vendor apne alag account se sign in karta hai.", "language_id": "hi", "speed": 1.0, "instruct": "clear warm Indian female instructor voice"}
+{"id": "caption-058", "text": "Vendor yahan apna scorecard aur pending purchase orders dekhta hai.", "language_id": "hi", "speed": 1.0, "instruct": "clear warm Indian female instructor voice"}
+{"id": "caption-059", "text": "Vendor PO UI se acknowledge ho gaya — buyer ko update milta hai.", "language_id": "hi", "speed": 1.0, "instruct": "clear warm Indian female instructor voice"}
+{"id": "caption-060", "text": "Project complete karte hain — sab tasks done, quality PASS, production booked.", "language_id": "hi", "speed": 1.0, "instruct": "clear warm Indian female instructor voice"}
+{"id": "caption-061", "text": "Project COMPLETED — order se dispatch tak poora flow complete.", "language_id": "hi", "speed": 1.0, "instruct": "clear warm Indian female instructor voice"}
+{"id": "caption-062", "text": "Reports: sales, purchase, stock aur party ledger ke ready reports.", "language_id": "hi", "speed": 1.0, "instruct": "clear warm Indian female instructor voice"}
+{"id": "caption-063", "text": "Receivables Aging: kis customer se kitna paisa pending hai, kitne din se.", "language_id": "hi", "speed": 1.0, "instruct": "clear warm Indian female instructor voice"}
+{"id": "caption-064", "text": "Sales Analytics: top customers, monthly trend, revenue graph.", "language_id": "hi", "speed": 1.0, "instruct": "clear warm Indian female instructor voice"}
+{"id": "caption-065", "text": "Production Analytics: department-wise output aur batch performance.", "language_id": "hi", "speed": 1.0, "instruct": "clear warm Indian female instructor voice"}
+{"id": "caption-066", "text": "Inventory Analytics: stock movement aur consumption pattern.", "language_id": "hi", "speed": 1.0, "instruct": "clear warm Indian female instructor voice"}
+{"id": "caption-067", "text": "ABC Analysis: kaunsa item sabse valuable hai (A) aur kaunsa low-value (C).", "language_id": "hi", "speed": 1.0, "instruct": "clear warm Indian female instructor voice"}
+{"id": "caption-068", "text": "GST Returns: outward-inward tax ka reconciliation view — GSTR-style.", "language_id": "hi", "speed": 1.0, "instruct": "clear warm Indian female instructor voice"}
+{"id": "caption-069", "text": "Email outbox: quotations, invoices aur POs ka bheja hua record.", "language_id": "hi", "speed": 1.0, "instruct": "clear warm Indian female instructor voice"}
+{"id": "caption-070", "text": "Dashboard: business ka ek Nazar me haal — poora UTech ERP walk-through complete.", "language_id": "hi", "speed": 1.0, "instruct": "clear warm Indian female instructor voice"}

@@ -162,6 +162,9 @@ function Protected({ children }) {
 
 function HomeRoute() {
   const user = useAuth((s) => s.user);
+  if (user?.role === 'VENDOR' || user?.role?.name === 'VENDOR') {
+    return <Navigate to="/vendor-portal" replace />;
+  }
   return isRestrictedUser(user) ? <OperatorDashboard /> : <Dashboard />;
 }
 

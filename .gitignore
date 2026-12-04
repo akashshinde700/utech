@@ -36,9 +36,16 @@ db/*.db
 video-output/
 /*.mp4
 
-# Local render environment and research cache
+# Local render environment, Python bytecode and research cache
 .venv/
+__pycache__/
+*.py[cod]
 .cache/
 
-# Story-video output
-brag-output/
+# Story-video scratch frames, Brag skill repo cache, intermediate audio/transcode scratch, and downloaded Drive source assets
+brag-output/work/
+active-artifacts/base-full-course.mp4
+active-artifacts/narration/audio/
+active-artifacts/brag-deliverables/
+tools-brag/
+google_drive/

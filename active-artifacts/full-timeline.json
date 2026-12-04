@@ -1,0 +1,795 @@
+{
+  "schemaVersion": 2,
+  "actualScreens": true,
+  "capture": {
+    "width": 1600,
+    "height": 1000,
+    "source": "Playwright recording of the running UTech ERP UI",
+    "fromChapter": 1
+  },
+  "chapters": [
+    {
+      "id": "01-foundation",
+      "startMs": 1436,
+      "screenshot": "screenshots/01-foundation.png",
+      "endMs": 101573
+    },
+    {
+      "id": "01b-metal-calculator",
+      "startMs": 101573,
+      "screenshot": "screenshots/01b-metal-calculator.png",
+      "endMs": 124591
+    },
+    {
+      "id": "02-quotation",
+      "startMs": 124591,
+      "screenshot": "screenshots/02-quotation.png",
+      "endMs": 194359
+    },
+    {
+      "id": "03-project-form",
+      "startMs": 194359,
+      "screenshot": "screenshots/03-project-form.png",
+      "endMs": 247757
+    },
+    {
+      "id": "04-assignment",
+      "startMs": 247758,
+      "screenshot": "screenshots/04-assignment.png",
+      "endMs": 293309
+    },
+    {
+      "id": "05-task-progress",
+      "startMs": 293309,
+      "screenshot": "screenshots/05-task-progress.png",
+      "endMs": 342050
+    },
+    {
+      "id": "06-production-stock",
+      "startMs": 342051,
+      "screenshot": "screenshots/06-production-stock.png",
+      "endMs": 433931
+    },
+    {
+      "id": "07-defect-flow",
+      "startMs": 433931,
+      "screenshot": "screenshots/07-defect-flow.png",
+      "endMs": 492052
+    },
+    {
+      "id": "08-jobwork",
+      "startMs": 492052,
+      "screenshot": "screenshots/08-jobwork.png",
+      "endMs": 553898
+    },
+    {
+      "id": "09-vendor-flow",
+      "startMs": 553898,
+      "screenshot": "screenshots/09-vendor-flow.png",
+      "endMs": 642420
+    },
+    {
+      "id": "10-dispatch-invoice",
+      "startMs": 642420,
+      "screenshot": "screenshots/10-dispatch-invoice.png",
+      "endMs": 686153
+    },
+    {
+      "id": "11-sales-return-expense",
+      "startMs": 686153,
+      "screenshot": "screenshots/11-sales-return-expense.png",
+      "endMs": 763534
+    },
+    {
+      "id": "12-vendor-portal",
+      "startMs": 763534,
+      "screenshot": "screenshots/12-vendor-portal.png",
+      "endMs": 791368
+    },
+    {
+      "id": "13-complete-reports",
+      "startMs": 791368,
+      "screenshot": "screenshots/13-complete-reports.png",
+      "endMs": 902888
+    }
+  ],
+  "captions": [
+    {
+      "id": "caption-001",
+      "chapterId": "01-foundation",
+      "text": "UTech ERP me admin se login kiya. Ab pehle masters dekhte hain — parties aur items.",
+      "startMs": 1448,
+      "endMs": 13386,
+      "durationMs": 11938
+    },
+    {
+      "id": "caption-002",
+      "chapterId": "01-foundation",
+      "text": "Parties: customer aur vendor master. GSTIN, address aur contact sab yahan maintain hote hain.",
+      "startMs": 15333,
+      "endMs": 25972,
+      "durationMs": 10639
+    },
+    {
+      "id": "caption-003",
+      "chapterId": "01-foundation",
+      "text": "Items: raw material, service aur finished goods — rate, stock aur UOM ke saath.",
+      "startMs": 27721,
+      "endMs": 38358,
+      "durationMs": 10637
+    },
+    {
+      "id": "caption-004",
+      "chapterId": "01-foundation",
+      "text": "Users: operator se admin tak, role aur department ke saath user management.",
+      "startMs": 40101,
+      "endMs": 49435,
+      "durationMs": 9334
+    },
+    {
+      "id": "caption-005",
+      "chapterId": "01-foundation",
+      "text": "Roles: har role ki permissions alag — login idhar hi banayi jaati hain.",
+      "startMs": 51184,
+      "endMs": 61163,
+      "durationMs": 9979
+    },
+    {
+      "id": "caption-006",
+      "chapterId": "01-foundation",
+      "text": "Departments: Fabrication jaise shops, apne heads aur processes ke saath.",
+      "startMs": 62918,
+      "endMs": 70945,
+      "durationMs": 8027
+    },
+    {
+      "id": "caption-007",
+      "chapterId": "01-foundation",
+      "text": "Process Master: department ke process steps — task progress isi par chalta hai.",
+      "startMs": 72696,
+      "endMs": 82682,
+      "durationMs": 9986
+    },
+    {
+      "id": "caption-008",
+      "chapterId": "01-foundation",
+      "text": "Machines: shop floor ki machines ka master.",
+      "startMs": 84433,
+      "endMs": 90499,
+      "durationMs": 6066
+    },
+    {
+      "id": "caption-009",
+      "chapterId": "01-foundation",
+      "text": "BOM: kisi finished item ko banane ke liye kitna raw material lagega.",
+      "startMs": 92237,
+      "endMs": 101571,
+      "durationMs": 9334
+    },
+    {
+      "id": "caption-010",
+      "chapterId": "01b-metal-calculator",
+      "text": "Metal Calculator: section ka weight aur rate turant nikaalein.",
+      "startMs": 103649,
+      "endMs": 111023,
+      "durationMs": 7374
+    },
+    {
+      "id": "caption-011",
+      "chapterId": "01b-metal-calculator",
+      "text": "Size, metal aur rate daalne par weight per meter/meter length mil jaata hai.",
+      "startMs": 114607,
+      "endMs": 124589,
+      "durationMs": 9982
+    },
+    {
+      "id": "caption-012",
+      "chapterId": "02-quotation",
+      "text": "Sales shuru hota hai quotation se — customer ko rate bhejne se pehle.",
+      "startMs": 124595,
+      "endMs": 134581,
+      "durationMs": 9986
+    },
+    {
+      "id": "caption-013",
+      "chapterId": "02-quotation",
+      "text": "Quotation draft ready — ise customer ko bhejte hain (Mark as Sent).",
+      "startMs": 156911,
+      "endMs": 166246,
+      "durationMs": 9335
+    },
+    {
+      "id": "caption-014",
+      "chapterId": "02-quotation",
+      "text": "Customer ne quote accept kar liya — ab ise invoice me convert karte hain.",
+      "startMs": 170230,
+      "endMs": 180861,
+      "durationMs": 10631
+    },
+    {
+      "id": "caption-015",
+      "chapterId": "02-quotation",
+      "text": "Convert se quotation ki lines seedha invoice me aa gayi — dobara typing nahi.",
+      "startMs": 182316,
+      "endMs": 192955,
+      "durationMs": 10639
+    },
+    {
+      "id": "caption-016",
+      "chapterId": "03-project-form",
+      "text": "Ab customer ka project banate hain — Jobcard. Drawing PDFs bhi isi me lagte hain.",
+      "startMs": 194361,
+      "endMs": 205652,
+      "durationMs": 11291
+    },
+    {
+      "id": "caption-017",
+      "chapterId": "03-project-form",
+      "text": "Material line me raw casting 120 pcs — production me consume hoga.",
+      "startMs": 213987,
+      "endMs": 223314,
+      "durationMs": 9327
+    },
+    {
+      "id": "caption-018",
+      "chapterId": "03-project-form",
+      "text": "Teen drawing PDFs upload ho gayi — assembly, subpart aur bracket.",
+      "startMs": 225868,
+      "endMs": 234542,
+      "durationMs": 8674
+    },
+    {
+      "id": "caption-019",
+      "chapterId": "03-project-form",
+      "text": "Jobcard ban gaya — project engineer assigned, drawings attached, status IN_PROGRESS.",
+      "startMs": 237574,
+      "endMs": 246253,
+      "durationMs": 8679
+    },
+    {
+      "id": "caption-020",
+      "chapterId": "04-assignment",
+      "text": "Project Engineer login — drawing ko Fabrication head ko assign karte hain.",
+      "startMs": 248530,
+      "endMs": 257863,
+      "durationMs": 9333
+    },
+    {
+      "id": "caption-021",
+      "chapterId": "04-assignment",
+      "text": "Assignment ban gayi — head ko drawing mil gayi, due date aur priority ke saath.",
+      "startMs": 264695,
+      "endMs": 275985,
+      "durationMs": 11290
+    },
+    {
+      "id": "caption-022",
+      "chapterId": "04-assignment",
+      "text": "Department Head ka view — uski assignments ki list, isi se shop ka kaam shuru hota hai.",
+      "startMs": 278993,
+      "endMs": 291592,
+      "durationMs": 12599
+    },
+    {
+      "id": "caption-023",
+      "chapterId": "05-task-progress",
+      "text": "Head task banata hai — process, operators aur due date ke saath.",
+      "startMs": 293317,
+      "endMs": 302646,
+      "durationMs": 9329
+    },
+    {
+      "id": "caption-024",
+      "chapterId": "05-task-progress",
+      "text": "Operator ka home — My Projects. Operator ko sirf apna kaam dikhta hai.",
+      "startMs": 310255,
+      "endMs": 320244,
+      "durationMs": 9989
+    },
+    {
+      "id": "caption-025",
+      "chapterId": "05-task-progress",
+      "text": "My Tasks: operator apna task IN_PROGRESS karta hai, phir complete.",
+      "startMs": 322040,
+      "endMs": 330067,
+      "durationMs": 8027
+    },
+    {
+      "id": "caption-026",
+      "chapterId": "05-task-progress",
+      "text": "Task COMPLETED — operator ne 50 pcs machine kar diye.",
+      "startMs": 332712,
+      "endMs": 340737,
+      "durationMs": 8025
+    },
+    {
+      "id": "caption-027",
+      "chapterId": "06-production-stock",
+      "text": "Production batch banate hain — raw stock consume hoga, finished stock banega.",
+      "startMs": 343240,
+      "endMs": 352573,
+      "durationMs": 9333
+    },
+    {
+      "id": "caption-028",
+      "chapterId": "06-production-stock",
+      "text": "Production batches ki list — planned vs produced qty ek jagah.",
+      "startMs": 392360,
+      "endMs": 401041,
+      "durationMs": 8681
+    },
+    {
+      "id": "caption-029",
+      "chapterId": "06-production-stock",
+      "text": "Production Plan: kaunsa item kitna banana hai — planning ka view.",
+      "startMs": 402992,
+      "endMs": 411672,
+      "durationMs": 8680
+    },
+    {
+      "id": "caption-030",
+      "chapterId": "06-production-stock",
+      "text": "Shifts: general/night shifts define karo — batches isi se judte hain.",
+      "startMs": 413614,
+      "endMs": 422290,
+      "durationMs": 8676
+    },
+    {
+      "id": "caption-031",
+      "chapterId": "06-production-stock",
+      "text": "Stock: raw material minus hua, finished bracket 50 pcs plus — live ledger.",
+      "startMs": 423947,
+      "endMs": 433928,
+      "durationMs": 9981
+    },
+    {
+      "id": "caption-032",
+      "chapterId": "07-defect-flow",
+      "text": "Quality check: pehle FAIL — rework ke liye project wapas khulega.",
+      "startMs": 433948,
+      "endMs": 442628,
+      "durationMs": 8680
+    },
+    {
+      "id": "caption-033",
+      "chapterId": "07-defect-flow",
+      "text": "FAIL hone par jobcard reopen ho gaya — jabb tak PASS nahi aata, complete nahi hoga.",
+      "startMs": 453118,
+      "endMs": 465056,
+      "durationMs": 11938
+    },
+    {
+      "id": "caption-034",
+      "chapterId": "07-defect-flow",
+      "text": "Rework ke baad PASS inspection — quality record clear ho gaya.",
+      "startMs": 471231,
+      "endMs": 479911,
+      "durationMs": 8680
+    },
+    {
+      "id": "caption-035",
+      "chapterId": "07-defect-flow",
+      "text": "PASS inspection ka certificate print-ready milta hai — customer ko bhejne ke liye.",
+      "startMs": 482064,
+      "endMs": 492050,
+      "durationMs": 9986
+    },
+    {
+      "id": "caption-036",
+      "chapterId": "08-jobwork",
+      "text": "Jobwork: customer apna material laata hai — pehle inward entry.",
+      "startMs": 492056,
+      "endMs": 500083,
+      "durationMs": 8027
+    },
+    {
+      "id": "caption-037",
+      "chapterId": "08-jobwork",
+      "text": "Customer material lot ban gaya — 120 MS rounds, heat number ke saath.",
+      "startMs": 507865,
+      "endMs": 517851,
+      "durationMs": 9986
+    },
+    {
+      "id": "caption-038",
+      "chapterId": "08-jobwork",
+      "text": "Jobwork challan vendor ko gaya — customer ka material turn/deburr ke liye.",
+      "startMs": 527626,
+      "endMs": 536960,
+      "durationMs": 9334
+    },
+    {
+      "id": "caption-039",
+      "chapterId": "08-jobwork",
+      "text": "Material wapas receive hua — qty aur weight verify karke entry hoti hai.",
+      "startMs": 542152,
+      "endMs": 552139,
+      "durationMs": 9987
+    },
+    {
+      "id": "caption-040",
+      "chapterId": "09-vendor-flow",
+      "text": "Vendor chain: PE vendor ko work order bhejta hai (VWO).",
+      "startMs": 555270,
+      "endMs": 563297,
+      "durationMs": 8027
+    },
+    {
+      "id": "caption-041",
+      "chapterId": "09-vendor-flow",
+      "text": "VWO vendor ko sent — priced lines ke saath.",
+      "startMs": 568966,
+      "endMs": 576336,
+      "durationMs": 7370
+    },
+    {
+      "id": "caption-042",
+      "chapterId": "09-vendor-flow",
+      "text": "VWO se Purchase Order ban gaya — admin approve karega (maker-checker).",
+      "startMs": 578367,
+      "endMs": 587048,
+      "durationMs": 8681
+    },
+    {
+      "id": "caption-043",
+      "chapterId": "09-vendor-flow",
+      "text": "GRN: vendor ka material aaya, accepted/rejected qty ke saath stock me gaya.",
+      "startMs": 592537,
+      "endMs": 601866,
+      "durationMs": 9329
+    },
+    {
+      "id": "caption-044",
+      "chapterId": "09-vendor-flow",
+      "text": "Purchase return: 5 damaged pieces vendor ko wapas — stock aur ledger adjust.",
+      "startMs": 608676,
+      "endMs": 618662,
+      "durationMs": 9986
+    },
+    {
+      "id": "caption-045",
+      "chapterId": "09-vendor-flow",
+      "text": "Purchase Suggestions: stock level dekh ke kya order karna chahiye — smart suggestion.",
+      "startMs": 620233,
+      "endMs": 630218,
+      "durationMs": 9985
+    },
+    {
+      "id": "caption-046",
+      "chapterId": "09-vendor-flow",
+      "text": "Back Orders: jo qty pending reh gayi (short shipment) wo yahan track hoti hai.",
+      "startMs": 631763,
+      "endMs": 642401,
+      "durationMs": 10638
+    },
+    {
+      "id": "caption-047",
+      "chapterId": "10-dispatch-invoice",
+      "text": "Final invoice banate hain — 50 finished brackets, GST ke saath.",
+      "startMs": 642891,
+      "endMs": 651572,
+      "durationMs": 8681
+    },
+    {
+      "id": "caption-048",
+      "chapterId": "10-dispatch-invoice",
+      "text": "50 brackets ke liye dispatch challan — vehicle aur driver detail ke saath.",
+      "startMs": 664761,
+      "endMs": 674746,
+      "durationMs": 9985
+    },
+    {
+      "id": "caption-049",
+      "chapterId": "10-dispatch-invoice",
+      "text": "E-way bill ka JSON derive ho jaata hai — transporter ko bhejne ke liye.",
+      "startMs": 674902,
+      "endMs": 685542,
+      "durationMs": 10640
+    },
+    {
+      "id": "caption-050",
+      "chapterId": "11-sales-return-expense",
+      "text": "Sales return: invoice par customer ke 5 damaged pieces wapas record karte hain.",
+      "startMs": 686624,
+      "endMs": 696607,
+      "durationMs": 9983
+    },
+    {
+      "id": "caption-051",
+      "chapterId": "11-sales-return-expense",
+      "text": "Return challan aur goods-received date enter karke physical receipt confirm karte hain.",
+      "startMs": 699904,
+      "endMs": 709239,
+      "durationMs": 9335
+    },
+    {
+      "id": "caption-052",
+      "chapterId": "11-sales-return-expense",
+      "text": "Receipt save ho gayi — ab admin return approve aur process karke stock aur customer ledger adjust karta hai.",
+      "startMs": 709473,
+      "endMs": 723366,
+      "durationMs": 13893
+    },
+    {
+      "id": "caption-053",
+      "chapterId": "11-sales-return-expense",
+      "text": "Return status PROCESSED hai — receipt, approval, stock aur customer ledger ek flow me.",
+      "startMs": 724725,
+      "endMs": 735364,
+      "durationMs": 10639
+    },
+    {
+      "id": "caption-054",
+      "chapterId": "11-sales-return-expense",
+      "text": "Expenses: CNC hall ka power bill jaise recurring kharche book karo.",
+      "startMs": 735723,
+      "endMs": 744403,
+      "durationMs": 8680
+    },
+    {
+      "id": "caption-055",
+      "chapterId": "11-sales-return-expense",
+      "text": "Customer 360 (Party Overview): bills, projects aur ledger — ek customer ki poori picture.",
+      "startMs": 745518,
+      "endMs": 756152,
+      "durationMs": 10634
+    },
+    {
+      "id": "caption-056",
+      "chapterId": "11-sales-return-expense",
+      "text": "Invoice total/paid/balance aur linked projects sab isi page par.",
+      "startMs": 756158,
+      "endMs": 763532,
+      "durationMs": 7374
+    },
+    {
+      "id": "caption-057",
+      "chapterId": "12-vendor-portal",
+      "text": "Vendor portal: vendor apne alag account se sign in karta hai.",
+      "startMs": 763605,
+      "endMs": 772279,
+      "durationMs": 8674
+    },
+    {
+      "id": "caption-058",
+      "chapterId": "12-vendor-portal",
+      "text": "Vendor yahan apna scorecard aur pending purchase orders dekhta hai.",
+      "startMs": 773203,
+      "endMs": 781227,
+      "durationMs": 8024
+    },
+    {
+      "id": "caption-059",
+      "chapterId": "12-vendor-portal",
+      "text": "Vendor PO UI se acknowledge ho gaya — buyer ko update milta hai.",
+      "startMs": 781375,
+      "endMs": 791362,
+      "durationMs": 9987
+    },
+    {
+      "id": "caption-060",
+      "chapterId": "13-complete-reports",
+      "text": "Project complete karte hain — sab tasks done, quality PASS, production booked.",
+      "startMs": 793478,
+      "endMs": 802812,
+      "durationMs": 9334
+    },
+    {
+      "id": "caption-061",
+      "chapterId": "13-complete-reports",
+      "text": "Project COMPLETED — order se dispatch tak poora flow complete.",
+      "startMs": 803610,
+      "endMs": 811634,
+      "durationMs": 8024
+    },
+    {
+      "id": "caption-062",
+      "chapterId": "13-complete-reports",
+      "text": "Reports: sales, purchase, stock aur party ledger ke ready reports.",
+      "startMs": 813985,
+      "endMs": 822013,
+      "durationMs": 8028
+    },
+    {
+      "id": "caption-063",
+      "chapterId": "13-complete-reports",
+      "text": "Receivables Aging: kis customer se kitna paisa pending hai, kitne din se.",
+      "startMs": 824360,
+      "endMs": 833694,
+      "durationMs": 9334
+    },
+    {
+      "id": "caption-064",
+      "chapterId": "13-complete-reports",
+      "text": "Sales Analytics: top customers, monthly trend, revenue graph.",
+      "startMs": 836040,
+      "endMs": 842760,
+      "durationMs": 6720
+    },
+    {
+      "id": "caption-065",
+      "chapterId": "13-complete-reports",
+      "text": "Production Analytics: department-wise output aur batch performance.",
+      "startMs": 845109,
+      "endMs": 851179,
+      "durationMs": 6070
+    },
+    {
+      "id": "caption-066",
+      "chapterId": "13-complete-reports",
+      "text": "Inventory Analytics: stock movement aur consumption pattern.",
+      "startMs": 853528,
+      "endMs": 859597,
+      "durationMs": 6069
+    },
+    {
+      "id": "caption-067",
+      "chapterId": "13-complete-reports",
+      "text": "ABC Analysis: kaunsa item sabse valuable hai (A) aur kaunsa low-value (C).",
+      "startMs": 861998,
+      "endMs": 871326,
+      "durationMs": 9328
+    },
+    {
+      "id": "caption-068",
+      "chapterId": "13-complete-reports",
+      "text": "GST Returns: outward-inward tax ka reconciliation view — GSTR-style.",
+      "startMs": 873676,
+      "endMs": 881050,
+      "durationMs": 7374
+    },
+    {
+      "id": "caption-069",
+      "chapterId": "13-complete-reports",
+      "text": "Email outbox: quotations, invoices aur POs ka bheja hua record.",
+      "startMs": 883391,
+      "endMs": 891418,
+      "durationMs": 8027
+    },
+    {
+      "id": "caption-070",
+      "chapterId": "13-complete-reports",
+      "text": "Dashboard: business ka ek Nazar me haal — poora UTech ERP walk-through complete.",
+      "startMs": 891904,
+      "endMs": 901885,
+      "durationMs": 9981
+    }
+  ],
+  "screenshots": [
+    {
+      "chapterId": "01-foundation",
+      "cueId": "caption-001",
+      "path": "screenshots/01-foundation.png",
+      "capturedAtMs": 13930
+    },
+    {
+      "chapterId": "01b-metal-calculator",
+      "cueId": null,
+      "path": "screenshots/01b-metal-calculator.png",
+      "capturedAtMs": 102045
+    },
+    {
+      "chapterId": "02-quotation",
+      "cueId": "caption-012",
+      "path": "screenshots/02-quotation.png",
+      "capturedAtMs": 135095
+    },
+    {
+      "chapterId": "03-project-form",
+      "cueId": "caption-016",
+      "path": "screenshots/03-project-form.png",
+      "capturedAtMs": 206181
+    },
+    {
+      "chapterId": "04-assignment",
+      "cueId": "caption-020",
+      "path": "screenshots/04-assignment.png",
+      "capturedAtMs": 258496
+    },
+    {
+      "chapterId": "05-task-progress",
+      "cueId": "caption-023",
+      "path": "screenshots/05-task-progress.png",
+      "capturedAtMs": 303201
+    },
+    {
+      "chapterId": "06-production-stock",
+      "cueId": "caption-027",
+      "path": "screenshots/06-production-stock.png",
+      "capturedAtMs": 353065
+    },
+    {
+      "chapterId": "07-defect-flow",
+      "cueId": "caption-032",
+      "path": "screenshots/07-defect-flow.png",
+      "capturedAtMs": 443172
+    },
+    {
+      "chapterId": "08-jobwork",
+      "cueId": "caption-036",
+      "path": "screenshots/08-jobwork.png",
+      "capturedAtMs": 500575
+    },
+    {
+      "chapterId": "09-vendor-flow",
+      "cueId": null,
+      "path": "screenshots/09-vendor-flow.png",
+      "capturedAtMs": 555268
+    },
+    {
+      "chapterId": "10-dispatch-invoice",
+      "cueId": null,
+      "path": "screenshots/10-dispatch-invoice.png",
+      "capturedAtMs": 642889
+    },
+    {
+      "chapterId": "11-sales-return-expense",
+      "cueId": null,
+      "path": "screenshots/11-sales-return-expense.png",
+      "capturedAtMs": 686622
+    },
+    {
+      "chapterId": "12-vendor-portal",
+      "cueId": "caption-057",
+      "path": "screenshots/12-vendor-portal.png",
+      "capturedAtMs": 773193
+    },
+    {
+      "chapterId": "13-complete-reports",
+      "cueId": null,
+      "path": "screenshots/13-complete-reports.png",
+      "capturedAtMs": 793467
+    }
+  ],
+  "setup": {
+    "peId": 3,
+    "headId": 4,
+    "operatorId": 5,
+    "rawItemId": 84,
+    "vendorItemId": 85,
+    "finishedItemId": 86,
+    "customerPartyId": 1,
+    "vendorPartyId": 3,
+    "stamp_": 1796351672499,
+    "quotationId": 1,
+    "quoteInvoiceId": 6,
+    "jobcardId": 1,
+    "assignmentId": 1,
+    "taskId": 1,
+    "batchId": 1,
+    "failQcId": 1,
+    "passQcId": 2,
+    "customerLotId": 1,
+    "jobworkId": 1,
+    "vwoId": 1,
+    "poId": 1,
+    "poNumber": "PO-26-00001",
+    "grnId": 1,
+    "grnNumber": "GRN-26-00001",
+    "purchaseReturnId": 1,
+    "purchaseReturnNumber": "PUR-26-00001",
+    "openPoId": 2,
+    "openPoNumber": "PO-26-00002",
+    "invoiceId": 7,
+    "invoicePartyId": 1,
+    "dispatchId": 1,
+    "dispatchNumber": "DC-26-00001",
+    "salesReturnId": 1,
+    "salesReturnNumber": "SAL-26-00001",
+    "expenseId": 1,
+    "expenseNumber": "EXP-26-00001",
+    "vendorSummary": {
+      "openPurchaseOrders": 2,
+      "awaitingAcknowledgment": 0,
+      "goodsReceipts": 1,
+      "openWorkOrders": 1,
+      "grade": null,
+      "riskBand": "INSUFFICIENT_DATA"
+    },
+    "finalStatus": "COMPLETED"
+  },
+  "setupDurationMs": 1036,
+  "recordingStartedAt": "2026-12-04T02:34:35.276Z",
+  "baseVideo": "active-artifacts/base-full-course.mp4",
+  "totalMs": 903197
+}

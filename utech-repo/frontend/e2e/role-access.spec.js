@@ -55,7 +55,10 @@ async function expandNavigation(page) {
   const buttons = nav.locator('button[aria-expanded]');
   for (let i = 0; i < await buttons.count(); i += 1) {
     const button = buttons.nth(i);
-    if (await button.getAttribute('aria-expanded') !== 'true') await button.click();
+    if (await button.getAttribute('aria-expanded') !== 'true') {
+      await button.click();
+      await expect(button).toHaveAttribute('aria-expanded', 'true');
+    }
   }
   return nav;
 }
@@ -72,7 +75,7 @@ async function visibleLogin(page, persona) {
   await page.locator('#login-email').fill(persona.email);
   await page.locator('#login-password').fill(persona.password);
   await page.locator('button[type="submit"]').click();
-  await page.waitForURL(/\/$/);
+  await page.waitForURL(persona.key === 'vendor' ? /\/vendor-portal$/ : /\/$/);
   await expect(page.getByRole('button', { name: 'Account menu' })).toContainText(persona.name);
   const token = await page.evaluate(() => localStorage.getItem('utech.token'));
   expect(token, `visible login for ${persona.role} stores a session`).toBeTruthy();

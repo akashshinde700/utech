@@ -42,6 +42,16 @@ const MANAGER = {
   permissions: ['invoice.read', 'item.read', 'jobcard.read', 'task.read', 'task.create', 'process.read'],
 };
 
+const VENDOR = {
+  id: 13,
+  name: 'XYZ Traders (Vendor)',
+  email: 'vendor@utech.local',
+  role: 'VENDOR',
+  partyId: 3,
+  scopeToDepartment: false,
+  permissions: ['vendorPortal.read', 'vendorPortal.update'],
+};
+
 function seedSession(user) {
   localStorage.setItem('utech.token', 'test-token');
   localStorage.setItem('utech.user', JSON.stringify(user));
@@ -95,6 +105,10 @@ describe('restricted users: every visible sidebar link opens a real page', () =>
 
   it('does not restrict a normal manager role', async () => {
     expect(await renderAt(MANAGER, '/invoices', 'Invoices')).toContain('Invoices');
+  });
+
+  it('routes a VENDOR directly to /vendor-portal instead of OperatorDashboard (/jobcards)', async () => {
+    expect(await renderAt(VENDOR, '/', 'Vendor Portal')).toContain('Vendor Portal');
   });
 });
 

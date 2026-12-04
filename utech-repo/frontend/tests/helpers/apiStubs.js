@@ -30,6 +30,18 @@ const OBJECT_RESPONSES = {
     invoices: [], jobcards: [], lowStock: [], recentInvoices: [],
     totals: { revenue: 0, outstanding: 0, growthPct: 0 },
   },
+  '/vendor-portal/summary': {
+    openPurchaseOrders: 0, awaitingAcknowledgment: 0,
+    goodsReceipts: 0, openWorkOrders: 0, grade: null, riskBand: 'INSUFFICIENT_DATA',
+  },
+  '/vendor-portal/scorecard': {
+    party: { id: 1, name: 'Vendor', code: 'V-001' },
+    grade: null,
+    riskBand: 'INSUFFICIENT_DATA',
+    metrics: { acceptanceRate: null, onTimeRate: null, returnRate: null, acknowledgmentRate: null },
+    flags: [],
+    note: 'Not enough receipts yet.',
+  },
 };
 
 export function stubApi(user) {
