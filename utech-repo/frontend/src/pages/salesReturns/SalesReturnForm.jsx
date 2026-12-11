@@ -17,6 +17,13 @@ const schema = {
   date: (v) => required(v, 'Date'),
 };
 
+// A line comes back from the API with nulls (hsnCode, reason, notes...), and
+// those feed controlled inputs directly — React then warns that `value` must
+// not be null and the field silently becomes uncontrolled. Normalise once
+// here so every current and future nullable line column is safe.
+const cleanLines = (lines) => (lines || []).map((l) =>
+  Object.fromEntries(Object.entries(l).map(([k, v]) => [k, v === null ? '' : v])));
+
 export default function SalesReturnForm() {
   const navigate = useNavigate();
   const { id } = useParams();
@@ -56,7 +63,7 @@ export default function SalesReturnForm() {
       reason: response.reason || '',
       notes: response.notes || '',
     });
-    setItems(response.lines || []);
+    setItems(cleanLines(response.lines));
     setReceipt({
       returnChallanNo: response.returnChallanNo || '',
       receivedAt: response.receivedAt ? String(response.receivedAt).split('T')[0] : toLocalInput(),
