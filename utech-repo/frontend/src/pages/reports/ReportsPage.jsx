@@ -20,7 +20,9 @@ const REPORTS = [
 const TALLY_EXPORTS = [
   { key: 'tally-parties', name: 'Ledgers (Parties)', desc: 'Customers and vendors as Tally ledgers', endpoint: '/tally/export/masters?type=parties', file: 'tally-ledgers.xml' },
   { key: 'tally-items', name: 'Stock Items', desc: 'Active items with UOM and GST details', endpoint: '/tally/export/masters?type=items', file: 'tally-stock-items.xml' },
-  { key: 'tally-vouchers', name: 'Sales Vouchers', desc: 'Issued, paid and partially paid invoices', endpoint: '/tally/export/vouchers?type=invoices', file: 'tally-sales-vouchers.xml' },
+  // the voucher endpoint rejects a request with no date range, so this card
+  // carries one; `needsRange` tells the page to append the chosen dates
+  { key: 'tally-vouchers', name: 'Sales Vouchers', desc: 'Issued, paid and partially paid invoices for the chosen period', endpoint: '/tally/export/vouchers?type=invoices', file: 'tally-sales-vouchers.xml', needsRange: true },
 ];
 
 function ReportCard({ report, busy, downloading, onDownload, icon: Icon, tone }) {
@@ -65,12 +67,24 @@ export default function ReportsPage() {
   // button shows a spinner and every button is disabled so downloads queue up
   // one at a time instead of racing
   const [downloading, setDownloading] = useState(null);
+  const monthStart = new Date();
+  monthStart.setDate(1);
+  const iso = (d) => d.toISOString().slice(0, 10);
+  const [from, setFrom] = useState(iso(monthStart));
+  const [to, setTo] = useState(iso(new Date()));
 
   async function handleDownload(report) {
     if (downloading) return;
+    if (report.needsRange && (!from || !to)) {
+      toast.error('Pick a from and to date for the voucher export');
+      return;
+    }
     setDownloading(report.key);
     try {
-      const result = await downloadFile(report.endpoint, report.file);
+      const endpoint = report.needsRange
+        ? `${report.endpoint}&from=${from}&to=${to}`
+        : report.endpoint;
+      const result = await downloadFile(endpoint, report.file);
       if (result?.truncated) {
         toast.error(`${report.name} downloaded but is incomplete — capped at ${result.rowLimit ?? 5000} rows. Narrow the date range and export again.`, { duration: 8000 });
       } else {
@@ -108,6 +122,23 @@ export default function ReportsPage() {
 
       <div>
         <PageHeader title="Tally Export" subtitle="Download XML files to import into Tally (ERP 9 / Prime)" />
+        <div className="mb-4 flex flex-wrap items-end gap-3 rounded-lg border border-amber-200 bg-amber-50/60 p-3">
+          <div>
+            <label htmlFor="tally-from" className="block text-xs font-medium text-slate-600">Vouchers from</label>
+            <input id="tally-from" type="date" className={`${styles.input} !h-9`} value={from} onChange={(e) => setFrom(e.target.value)} />
+          </div>
+          <div>
+            <label htmlFor="tally-to" className="block text-xs font-medium text-slate-600">Vouchers to</label>
+            <input id="tally-to" type="date" className={`${styles.input} !h-9`} value={to} onChange={(e) => setTo(e.target.value)} />
+          </div>
+          <p className="min-w-[16rem] flex-1 text-xs text-slate-600">
+            The voucher export needs a period. Ledgers and Stock Items ignore these dates.
+            <span className="mt-1 block font-medium text-amber-800">
+              Tally in Education Mode only accepts vouchers dated the 1st, 2nd or 31st of a month — pick a range that
+              contains those days, or the import will be refused.
+            </span>
+          </p>
+        </div>
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
           {TALLY_EXPORTS.map((r) => (
             <ReportCard
