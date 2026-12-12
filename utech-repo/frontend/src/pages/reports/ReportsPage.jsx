@@ -69,9 +69,35 @@ export default function ReportsPage() {
   const [downloading, setDownloading] = useState(null);
   const monthStart = new Date();
   monthStart.setDate(1);
-  const iso = (d) => d.toISOString().slice(0, 10);
+  // Format from the LOCAL date parts. toISOString() converts to UTC first, so
+  // east of Greenwich a local midnight lands on the previous day — the
+  // Education Mode preset was handing back the 30th instead of the 1st.
+  const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   const [from, setFrom] = useState(iso(monthStart));
   const [to, setTo] = useState(iso(new Date()));
+
+  // Tally running in Education Mode posts a voucher only if it is dated the
+  // 1st, 2nd or 31st of a month. Work out which of those days the chosen
+  // range actually contains, so the warning is about THIS range, not general
+  // advice the user has to apply themselves.
+  const EDU_DAYS = [1, 2, 31];
+  const eduDaysInRange = (() => {
+    if (!from || !to) return [];
+    const start = new Date(`${from}T00:00:00`);
+    const end = new Date(`${to}T00:00:00`);
+    if (Number.isNaN(start) || Number.isNaN(end) || end < start) return [];
+    const out = [];
+    for (const d = new Date(start); d <= end && out.length < 8; d.setDate(d.getDate() + 1)) {
+      if (EDU_DAYS.includes(d.getDate())) out.push(iso(new Date(d)));
+    }
+    return out;
+  })();
+
+  function useEducationModeRange() {
+    const now = new Date();
+    setFrom(iso(new Date(now.getFullYear(), now.getMonth(), 1)));
+    setTo(iso(new Date(now.getFullYear(), now.getMonth(), 2)));
+  }
 
   async function handleDownload(report) {
     if (downloading) return;
@@ -131,12 +157,22 @@ export default function ReportsPage() {
             <label htmlFor="tally-to" className="block text-xs font-medium text-slate-600">Vouchers to</label>
             <input id="tally-to" type="date" className={`${styles.input} !h-9`} value={to} onChange={(e) => setTo(e.target.value)} />
           </div>
+          <button type="button" className={`${styles.secondaryBtn} !h-9`} onClick={useEducationModeRange}>
+            Education Mode range
+          </button>
           <p className="min-w-[16rem] flex-1 text-xs text-slate-600">
             The voucher export needs a period. Ledgers and Stock Items ignore these dates.
-            <span className="mt-1 block font-medium text-amber-800">
-              Tally in Education Mode only accepts vouchers dated the 1st, 2nd or 31st of a month — pick a range that
-              contains those days, or the import will be refused.
-            </span>
+            {eduDaysInRange.length ? (
+              <span className="mt-1 block font-medium text-amber-800">
+                Tally in Education Mode only posts vouchers dated the 1st, 2nd or 31st. This range covers{' '}
+                {eduDaysInRange.join(', ')} — only invoices on those dates will import.
+              </span>
+            ) : (
+              <span className="mt-1 block font-medium text-danger-700">
+                This range contains no 1st, 2nd or 31st, so Tally in Education Mode will refuse every voucher in it.
+                Use the Education Mode range button, or widen the dates.
+              </span>
+            )}
           </p>
         </div>
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
