@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Plus, ShieldCheck, Trash2, ClipboardCheck, Loader2, Printer } from 'lucide-react';
+import { Plus, ShieldCheck, Trash2, ClipboardCheck, Loader2, Printer, Pencil } from 'lucide-react';
 import api from '../../lib/api';
 import PageHeader from '../../components/ui/PageHeader';
 import DataTable from '../../components/ui/DataTable';
@@ -110,12 +110,17 @@ export default function QualityPage() {
     }
     setSaving(true);
     try {
-      await api.post('/quality', {
+      const body = {
         ...editing,
         refId: Number(editing.refId),
         lines: editing.lines.filter((l) => l.parameter),
-      });
-      toast.success('Saved successfully');
+      };
+      // An inspection has to be correctable: after a rework the failed check
+      // is re-measured, and the project cannot be completed while any check
+      // still reads FAIL. Creating a second record does not clear the first.
+      if (editing.id) await api.put(`/quality/${editing.id}`, body);
+      else await api.post('/quality', body);
+      toast.success(editing.id ? 'Inspection updated' : 'Saved successfully');
       setEditing(null);
       load();
     } catch (err) {
@@ -180,6 +185,15 @@ export default function QualityPage() {
             </button>
             <button
               type="button"
+              aria-label={`Edit ${r.number}`}
+              title="Edit inspection"
+              className={`${styles.ghostBtn} !px-2 !py-1`}
+              onClick={() => { setErrors({}); setEditing({ ...r, lines: (r.lines || []).map((l) => ({ ...l })) }); }}
+            >
+              <Pencil className="w-3.5 h-3.5" />
+            </button>
+            <button
+              type="button"
               aria-label={`Delete ${r.number}`}
               className={`${styles.ghostBtn} !px-2 !py-1 text-danger-500 hover:bg-danger-50 hover:text-danger-600`}
               onClick={() => setConfirmDelete(r)}
@@ -196,7 +210,7 @@ export default function QualityPage() {
         <Modal
           open={dialogOpen}
           onClose={() => setEditing(null)}
-          title="Quality Inspection"
+          title={editing && editing.id ? `Quality Inspection ${editing.number || ""}` : "Quality Inspection"}
           description="Pick what was inspected, then record measured parameters"
           size="xl"
           footer={
